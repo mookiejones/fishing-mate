@@ -50,4 +50,5 @@ Everything that can be checked off the boat **must** be checkable off the boat:
 
 - `docs/protocol.md` — protocol reference
 - `scripts/ipilot_status_test.py` — read-only SPP status test
-- `src/fishing_mate/` — package code as the project grows
+- `src/fishing_mate/ipilot/` — typed SPP protocol, transports, controller, and CLI
+- `tests/` — offline pytest suite (mock motor, no radio)
