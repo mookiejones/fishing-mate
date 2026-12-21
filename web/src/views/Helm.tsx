@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { api } from "../api";
 import { useDaemon } from "../useDaemon";
 
@@ -11,9 +11,38 @@ function Gauge({ label, value }: { label: string; value: string }) {
   );
 }
 
+/**
+ * Mirror the pinned safety bar's live height into a CSS variable so the page
+ * reserves matching bottom scroll padding. The bar grows when E-Stop latches
+ * (Clear E-Stop wraps to its own row), so a fixed padding would let it cover
+ * the lower gauges.
+ */
+function useSafetyBarInset(bar: RefObject<HTMLDivElement>, mounted: boolean) {
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const apply = () => {
+      const pinned = window.getComputedStyle(el).position === "fixed";
+      root.style.setProperty("--helm-safety-bar-h", pinned ? `${Math.ceil(el.getBoundingClientRect().height)}px` : "0px");
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    window.addEventListener("resize", apply);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", apply);
+      root.style.removeProperty("--helm-safety-bar-h");
+    };
+  }, [bar, mounted]);
+}
+
 export default function Helm() {
   const { state, error } = useDaemon();
   const holdTimer = useRef<number | null>(null);
+  const safetyBar = useRef<HTMLDivElement>(null);
+  useSafetyBarInset(safetyBar, state !== null);
 
   const run = async (fn: () => Promise<unknown>) => {
     try {
@@ -45,8 +74,8 @@ export default function Helm() {
   }
 
   return (
-    <div className="helm-page">
-      <div className="helm-safety-bar">
+    <div className={`helm-page ${state.estop ? "estop-latched" : ""}`}>
+      <div className="helm-safety-bar" ref={safetyBar}>
         <button
           className="btn arm"
           disabled={state.estop || !state.connected}
