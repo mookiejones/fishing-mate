@@ -80,7 +80,17 @@ The Mac stack includes a 2D-on-water physics engine:
 - Spot-Lock holding
 - Articulating port-side Power-Pole (`0°–90°`, `stowed` / `deploying` / `deployed`) with the propulsion interlock
 
-The 3D view renders the ActionCraft 1890 on animated water: rotating motor head, stowed/deployed shaft, prop spin, heading/COG vectors, Spot-Lock ring, and the port stern Power-Pole.
+The 3D view renders an 18'11" × 8'0" ActionCraft 1890 Flatsmaster in a stylized Banana River / Thousand Islands lagoon. It includes:
+
+- The bow Riptide i-Pilot: stow/deploy, steer slew while held, and prop spin from live speed.
+- The center console with a live Simrad screen.
+- The poling platform with under-deck dome cameras, and the Suzuki 140.
+- The port-stern Power-Pole.
+- A custom water shader with a speed-driven wake.
+- Heading/COG vectors and the Spot-Lock ring.
+- Camera presets (`Chase`, `Top-Down`, `Bow / i-Pilot`, `Poling Platform Cam`) and toggleable HUD layers.
+
+Change history lives in [`DECISIONS.md`](DECISIONS.md).
 
 ## Signal K
 
@@ -100,6 +110,12 @@ Ingest is camera-agnostic **RTSP/H.264 PoE**, plus MP4/synthetic streams in `sim
 
 - Role-based mapping for poling-platform cameras (`port-environment`, `bow`, `stern`, `poling-platform`).
 - Repeatable Power-Pole calibration on the **port-side environment camera**: pivot, ROI, stowed/deployed angle thresholds. Recalibrate anytime from Config.
+- **Power-Pole three-state model.** Detected angle and state map onto three modeled states, both in the 3D sim and for the interlock:
+  - **Stowed**: fully up, at or below the stowed threshold.
+  - **Transitioning**: mid-travel. Covers `deploying` / `stowing`, or any angle between the thresholds.
+  - **Deployed**: fully down, at or above the deployed threshold.
+
+  The 3D linkage interpolates smoothly through the transitioning range. Charles plans to capture **real reference photos of his boat's Power-Pole in each of the three positions on the water**. Those photos will be used to refine the 3D model (`web/src/scene/boat/kinematics.ts`) and to sanity-check the camera angle thresholds. See [`DECISIONS.md`](DECISIONS.md).
 - Swappable TensorRT YOLO model:
   - **Stage 1 baseline:** boats, channel markers/buoys, docks/pilings, people/kayaks.
   - **Stage 2 Florida inshore:** crab traps, marine/no-wake/channel signs, fish/surface activity, dolphins, alligators, manatees.

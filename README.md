@@ -2,7 +2,7 @@
 
 Fishing Mate is inshore boat-automation software for a **1994 ActionCraft 1890 Flatsmaster**. The first target is a **legacy Bluetooth Minn Kota i-Pilot** trolling motor (**iPilot16**, firmware **1.35**). Compute lives on a **Jetson Orin Nano 8GB Developer Kit (P3766)** on the boat; **macOS** is the local development and test machine.
 
-The motor speaks Bluetooth Classic Serial Port Profile (SPP). Protocol details live in [`docs/protocol.md`](docs/protocol.md). System architecture lives in [`docs/architecture.md`](docs/architecture.md). The optional future Thousand Islands / Banana River 3D roadmap lives in [`docs/3d-environment-thousand-islands.md`](docs/3d-environment-thousand-islands.md). The typed controller lives in `src/fishing_mate/ipilot/` and uses the Python 3.11+ standard library only. The FastAPI daemon, Signal K bridge, and Mac simulator live in `src/fishing_mate/daemon/`. The Helm / 3D sim / Config UI lives in `web/`.
+The motor speaks Bluetooth Classic Serial Port Profile (SPP). Protocol details live in [`docs/protocol.md`](docs/protocol.md). System architecture lives in [`docs/architecture.md`](docs/architecture.md). Dated design and hardware decisions live in [`docs/DECISIONS.md`](docs/DECISIONS.md). The optional future Thousand Islands / Banana River 3D roadmap lives in [`docs/3d-environment-thousand-islands.md`](docs/3d-environment-thousand-islands.md). The typed controller lives in `src/fishing_mate/ipilot/` and uses the Python 3.11+ standard library only. The FastAPI daemon, Signal K bridge, and Mac simulator live in `src/fishing_mate/daemon/`. The Helm / 3D sim / Config UI lives in `web/`.
 
 ## Hardware
 

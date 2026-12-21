@@ -2,6 +2,15 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Web: kinematics tests (node --test)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--test", "tests/kinematics.test.ts"],
+      "console": "integratedTerminal"
+    },
+    {
       "name": "Daemon: sim/mock",
       "type": "debugpy",
       "request": "launch",

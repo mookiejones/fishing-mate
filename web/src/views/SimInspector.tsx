@@ -1,12 +1,30 @@
 import { useEffect, useState } from "react";
 import { api, inspectorSocket } from "../api";
-import BoatScene from "../scene/BoatScene";
+import BoatScene, { type SceneLayers } from "../scene/BoatScene";
+import { CAMERA_PRESETS, type CameraPresetId } from "../scene/CameraRig";
+import type { PowerPoleVisualState } from "../scene/boat/kinematics";
 import type { InspectorEvent } from "../types";
 import { useDaemon } from "../useDaemon";
+
+const POLE_LABELS: Record<PowerPoleVisualState, string> = {
+  stowed: "STOWED",
+  transitioning: "TRANSITIONING",
+  deployed: "DEPLOYED",
+};
+
+const LAYER_LABELS: Record<keyof SceneLayers, string> = {
+  vectors: "Vectors",
+  wake: "Wake",
+  grid: "Grid",
+};
 
 export default function SimInspector() {
   const { state } = useDaemon();
   const [events, setEvents] = useState<InspectorEvent[]>([]);
+  const [preset, setPreset] = useState<CameraPresetId>("chase");
+  const [hud, setHud] = useState(true);
+  const [layers, setLayers] = useState<SceneLayers>({ vectors: true, wake: true, grid: false });
+  const [poleVisual, setPoleVisual] = useState<PowerPoleVisualState>("stowed");
 
   useEffect(() => {
     const socket = inspectorSocket();
@@ -25,6 +43,7 @@ export default function SimInspector() {
 
   const ipilot = events.filter((event) => event.type === "ipilot");
   const signalk = events.filter((event) => event.type === "signalk");
+  const toggle = (key: keyof SceneLayers) => setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
 
   return (
     <div className="sim-layout">
@@ -32,13 +51,53 @@ export default function SimInspector() {
         <div className="banner danger">i-Pilot link lost; watchdog is reconnecting.</div>
       )}
       <div className="scene-wrap">
-        <div className="scene-overlay">
-          <span className="badge">HDG {state.boat.heading_deg.toFixed(0)}°</span>
-          <span className="badge">COG {state.boat.cog_deg.toFixed(0)}°</span>
-          <span className="badge">Pole {state.power_pole.angle_deg.toFixed(0)}°</span>
-          <span className="badge">{state.connected ? "i-Pilot linked" : "LINK LOST"}</span>
+        {hud && (
+          <div className="scene-overlay">
+            <span className="badge">HDG {state.boat.heading_deg.toFixed(0)}°</span>
+            <span className="badge">COG {state.boat.cog_deg.toFixed(0)}°</span>
+            <span className="badge">SOG {state.boat.sog_mph.toFixed(1)} mph</span>
+            <span className={`badge pole-${poleVisual}`}>
+              Pole {POLE_LABELS[poleVisual]} · {state.power_pole.angle_deg.toFixed(0)}°
+            </span>
+            <span className="badge">
+              i-Pilot {state.motor.stow_state === 1 ? "stowed" : state.motor.prop_on ? `prop ${state.motor.speed.toFixed(1)}` : "prop off"}
+            </span>
+            <span className="badge">{state.connected ? "i-Pilot linked" : "LINK LOST"}</span>
+            <span className="badge">{state.signalk.connected ? "Signal K" : "Signal K off"}</span>
+          </div>
+        )}
+        <div className="scene-controls">
+          <div className="scene-control-group" role="group" aria-label="Camera view">
+            {(Object.keys(CAMERA_PRESETS) as CameraPresetId[]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={`chip ${preset === id ? "active" : ""}`}
+                aria-pressed={preset === id}
+                onClick={() => setPreset(id)}
+              >
+                {CAMERA_PRESETS[id].label}
+              </button>
+            ))}
+          </div>
+          <div className="scene-control-group" role="group" aria-label="Scene layers">
+            <button type="button" className={`chip ${hud ? "active" : ""}`} aria-pressed={hud} onClick={() => setHud(!hud)}>
+              HUD
+            </button>
+            {(["vectors", "wake", "grid"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`chip ${layers[key] ? "active" : ""}`}
+                aria-pressed={layers[key]}
+                onClick={() => toggle(key)}
+              >
+                {LAYER_LABELS[key]}
+              </button>
+            ))}
+          </div>
         </div>
-        <BoatScene state={state} />
+        <BoatScene state={state} preset={preset} layers={layers} onPoleVisualState={setPoleVisual} />
       </div>
       <div>
         <section className="panel sliders">

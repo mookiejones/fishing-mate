@@ -92,8 +92,28 @@ main { flex: 1; padding: 16px; }
 .scene-wrap { position: relative; min-height: 520px; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
 .scene-wrap canvas { display: block; width: 100% !important; height: 100% !important; }
 .scene-overlay {
-  position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 2;
+  position: absolute; left: 12px; top: 12px; right: 12px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 2;
+  pointer-events: none;
 }
+.scene-overlay .badge { background: #0b2231cc; backdrop-filter: blur(6px); border: 1px solid #ffffff1f; }
+.scene-overlay .badge.pole-stowed { color: #9ff0c9; }
+.scene-overlay .badge.pole-transitioning { background: #5a3a08d9; color: #ffd28a; }
+.scene-overlay .badge.pole-deployed { background: #5a1414d9; color: #ffc2bd; }
+.scene-controls {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2;
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; pointer-events: none;
+}
+.scene-control-group {
+  display: flex; gap: 6px; flex-wrap: wrap; padding: 6px; border-radius: 14px;
+  background: #061018b3; backdrop-filter: blur(8px); border: 1px solid #ffffff1a; pointer-events: auto;
+}
+.chip {
+  min-height: 36px; padding: 6px 12px; border-radius: 10px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); font-weight: 700; font-size: 0.85rem; cursor: pointer;
+}
+.chip:hover { color: var(--text); border-color: #ffffff2a; }
+.chip.active { background: var(--accent); color: #1a1404; }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .inspector {
   display: grid; grid-template-rows: 1fr 1fr; gap: 12px; min-height: 520px; min-width: 0; max-width: 100%;
 }
@@ -124,7 +144,13 @@ main { flex: 1; padding: 16px; }
   .scene-wrap, .inspector { min-height: 320px; }
   .sim-layout { min-height: auto; grid-template-columns: minmax(0, 1fr); }
   main { padding: 10px; max-width: 100%; }
-  .helm-page { padding-bottom: 220px; }
+  /* Reserve exactly the pinned bar's live height (set from Helm.tsx) so it never covers the gauges. */
+  html { scroll-padding-bottom: calc(var(--helm-safety-bar-h, 0px) + 16px); }
+  .helm-page { padding-bottom: calc(var(--helm-safety-bar-h, 220px) + 16px); }
+  .scene-wrap { min-height: 420px; }
+  .chip { min-height: 40px; padding: 6px 10px; font-size: 0.8rem; }
+  .scene-controls { left: 8px; right: 8px; bottom: 8px; }
+  .scene-control-group { flex: 1 1 100%; }
   .helm-safety-bar {
     position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20;
     margin: 0; border-radius: 14px 14px 0 0;
