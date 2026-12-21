@@ -1,0 +1,128 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Daemon: sim/mock",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "fishing_mate.daemon",
+      "args": ["--mock", "--host", "127.0.0.1", "--port", "8000"],
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src",
+        "FISHING_MATE_CONFIG_DIR": "${workspaceFolder}/local-config"
+      },
+      "preLaunchTask": "python: install editable"
+    },
+    {
+      "name": "Daemon: sim/mock (no Signal K)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "fishing_mate.daemon",
+      "args": ["--mock", "--no-signalk", "--host", "127.0.0.1", "--port", "8000"],
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src",
+        "FISHING_MATE_CONFIG_DIR": "${workspaceFolder}/local-config"
+      },
+      "preLaunchTask": "python: install editable"
+    },
+    {
+      "name": "pytest: suite",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src"
+      },
+      "preLaunchTask": "python: install editable"
+    },
+    {
+      "name": "pytest: current file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q", "${file}"],
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src"
+      },
+      "preLaunchTask": "python: install editable"
+    },
+    {
+      "name": "i-Pilot CLI: mock",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "fishing_mate.ipilot",
+      "args": ["--mock"],
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src"
+      },
+      "preLaunchTask": "python: install editable"
+    },
+    {
+      "name": "i-Pilot status self-test",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/ipilot_status_test.py",
+      "args": ["--self-test"],
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Web: Vite dev server",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--host", "127.0.0.1", "--port", "5173"],
+      "cwd": "${workspaceFolder}/web",
+      "console": "integratedTerminal",
+      "preLaunchTask": "web: npm install",
+      "serverReadyAction": {
+        "pattern": "Local:.*",
+        "uriFormat": "http://127.0.0.1:5173",
+        "action": "debugWithChrome"
+      }
+    },
+    {
+      "name": "Web: Chrome debugger",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:5173",
+      "webRoot": "${workspaceFolder}/web",
+      "preLaunchTask": "web: vite ready"
+    },
+    {
+      "name": "Attach: debugpy (Docker/remote)",
+      "type": "debugpy",
+      "request": "attach",
+      "connect": {
+        "host": "127.0.0.1",
+        "port": 5678
+      },
+      "pathMappings": [
+        {
+          "localRoot": "${workspaceFolder}/src",
+          "remoteRoot": "/app/src"
+        }
+      ],
+      "justMyCode": false
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack: daemon + web",
+      "configurations": ["Daemon: sim/mock (no Signal K)", "Web: Chrome debugger"],
+      "stopAll": true,
+      "preLaunchTask": "web: vite ready"
+    }
+  ]
+}

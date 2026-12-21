@@ -34,6 +34,16 @@ secrets/
 credentials.json
 credentials.yaml
 
+# Boat-specific local config and flight logs (never commit)
+local-config/
+flight-logs/
+*.jsonl
+
+# Node / web
+web/node_modules/
+web/dist/
+web/.vite/
+
 # macOS
 .DS_Store
 .AppleDouble
@@ -44,7 +54,11 @@ credentials.yaml
 
 # Editors / IDEs
 .idea/
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+!.vscode/settings.json
 *.swp
 *.swo
 *~

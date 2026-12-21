@@ -1,0 +1,138 @@
+# Fishing Mate architecture
+
+Fishing Mate is the on-boat automation stack for Charles’s **1994 ActionCraft 1890 Flatsmaster**. Compute is a **Jetson Orin Nano 8GB (P3766)**. The boat carries a legacy Bluetooth Classic **Minn Kota Riptide i-Pilot** (SPP), a **Simrad GO XSE 9** on NMEA 2000, an older **Power-Pole PRO-4120-1** on the **port stern off the engine bracket**, and multiple **IP67 PoE cameras** on the poling platform.
+
+This document is the agreed system architecture. Protocol bytes live in [`protocol.md`](protocol.md). Contributor safety rules live in [`../AGENTS.md`](../AGENTS.md).
+
+## Goals
+
+- Serve a responsive web app (Helm, 3D Sim & Inspector, Config) on the Jetson’s local boat Wi-Fi hotspot, with home Wi-Fi fallback at the dock.
+- Keep real-time motor commands on a direct, low-latency path to the Python FastAPI daemon.
+- Use Signal K as the shared marine telemetry bus.
+- Boot passive. Never move the boat until the operator explicitly arms control.
+- Make every Mac-side workflow runnable without the boat (`sim` profile).
+
+## Runtime topology
+
+```
+ Phone / tablet / Mac browser
+        │  boat Wi-Fi hotspot (home Wi-Fi fallback)
+        ▼
+ React + Three.js web app  ──REST/WebSocket──►  FastAPI daemon
+        │                                         │
+        │                                         ├── i-Pilot SPP (mock | macOS serial | BlueZ RFCOMM)
+        │                                         ├── Power-Pole state / interlock
+        │                                         ├── sim physics (sim profile)
+        │                                         └── flight recorder (MAC-scrubbed JSONL)
+        │
+        └── Signal K UI / gauges ◄── Signal K server ◄── daemon deltas
+                                      ▲
+                                      └── Simrad GO XSE 9 (NMEA 2000 → Signal K)
+```
+
+Two paths stay separate on purpose:
+
+| Path | Transport | Traffic |
+|------|-----------|---------|
+| Control | REST + WebSocket to the daemon | Arm, E-Stop, steer hold + `0xFE`/`0xFF` heartbeats, speed, prop, Spot-Lock, AutoPilot, HSB |
+| Telemetry | Signal K | Simrad NMEA 2000 in; i-Pilot, Power-Pole, pose, and vision alerts out |
+
+The Helm UI may also read daemon `/api/state` for control-mode flags that are not marine telemetry.
+
+## Docker Compose profiles
+
+A single [`docker-compose.yml`](../docker-compose.yml) defines:
+
+- **`sim`** — Mac development and debug: local Signal K (`signalk/signalk-server`), FastAPI daemon in mock/sim mode, and the web UI.
+- **`boat`** — Jetson Orin Nano skeleton: BlueZ RFCOMM to the i-Pilot, SocketCAN / NMEA 2000 into Signal K, GPU and PoE cameras. Host networking is used so Bluetooth, CAN, and the hotspot stay reachable.
+
+```bash
+docker compose --profile sim up --build
+```
+
+## Daemon
+
+The daemon lives in `src/fishing_mate/daemon/` and wraps `fishing_mate.ipilot`.
+
+- Unconfigured installs default to `--mock`.
+- Boot is always **passive / read-only telemetry**. Motor actuation is rejected until **Arm Control**.
+- i-Pilot frames are never pipelined; the existing controller waits for each `0x02` ack.
+- Link watchdog: **1.25 s** without a successful poll → release steer, drop to passive, auto-reconnect (~1.7 s) with handshake + `F3 00`.
+- Steer is a deadman: the Helm sends press-and-hold heartbeats; missed heartbeats send `0xFF`.
+
+### Safety invariants
+
+1. Always boot passive. No silent prop start or heading change.
+2. **Arm Control** is an explicit tap.
+3. Physical remote activity **or** in-app **E-Stop** immediately sends `0xFF`, cancels steer-hold/automation, and drops to passive.
+4. **Power-Pole-down propulsion interlock**: warning banner; prop-on is refused unless the operator enables the optional soft-lock override.
+5. Never pipeline i-Pilot `0x01` frames.
+6. 1.25 s link-loss watchdog and auto-reconnect.
+7. The physical i-Pilot remote and kill switch remain the primary stop.
+
+## Simulator (`sim`)
+
+The Mac stack includes a 2D-on-water physics engine:
+
+- Wind and current drift
+- Bow trolling-motor thrust and steering
+- Heading, COG, SOG
+- Spot-Lock holding
+- Articulating port-side Power-Pole (`0°–90°`, `stowed` / `deploying` / `deployed`) with the propulsion interlock
+
+The 3D view renders the ActionCraft 1890 on animated water: rotating motor head, stowed/deployed shaft, prop spin, heading/COG vectors, Spot-Lock ring, and the port stern Power-Pole.
+
+## Signal K
+
+The daemon publishes deltas (UDP and optional WebSocket subscribe) for:
+
+- `navigation.position`, `headingTrue`, `courseOverGroundTrue`, `speedOverGround`
+- `environment.depth.belowTransducer`, wind, current
+- `propulsion.trolling.*`, Spot-Lock / AutoPilot
+- `fishingMate.powerPole.angle` / `state`
+- `fishingMate.control.armed`
+
+The inspector WebSocket streams two-way i-Pilot frames and Signal K deltas.
+
+## Cameras and vision roadmap
+
+Ingest is camera-agnostic **RTSP/H.264 PoE**, plus MP4/synthetic streams in `sim`.
+
+- Role-based mapping for poling-platform cameras (`port-environment`, `bow`, `stern`, `poling-platform`).
+- Repeatable Power-Pole calibration on the **port-side environment camera**: pivot, ROI, stowed/deployed angle thresholds. Recalibrate anytime from Config.
+- Swappable TensorRT YOLO model:
+  - **Stage 1 baseline:** boats, channel markers/buoys, docks/pilings, people/kayaks.
+  - **Stage 2 Florida inshore:** crab traps, marine/no-wake/channel signs, fish/surface activity, dolphins, alligators, manatees.
+- MAC-scrubbed JSONL flight recorder plus clip capture for Mac 3D replay and training data.
+
+Vision inference is a later boat-profile milestone; the sim stack already records pose, protocol, and synthetic camera calibration.
+
+## Local config and privacy
+
+Boat-specific settings live only in gitignored `local-config/` (typically `local-config/config.yaml`):
+
+- Motor mode (`mock` default), optional serial device, optional MAC
+- Signal K URL and timeouts
+- Camera streams and roles
+- Power-Pole pivot/ROI and stowed/deployed thresholds
+
+**Never commit** a personal Bluetooth MAC, camera credentials, or raw capture files. Docs and examples use `AA:BB:CC:DD:EE:FF`. Flight logs are MAC-scrubbed.
+
+## Web app
+
+`web/` is a React + TypeScript + Vite + Three.js (`@react-three/fiber`, `@react-three/drei`) app:
+
+- **Helm** — sunlight-friendly Arm Control, E-Stop, press-and-hold steer, speed, Prop/Spot-Lock/AutoPilot/HSB, Power-Pole badge, interlock banner, Signal K-style gauges.
+- **3D Sim & Inspector** — boat scene, environment/fault controls, split-pane protocol inspector. Optional future roadmap for a Banana River / Thousand Islands 3D world off Ramp Road, Cocoa Beach: [`3d-environment-thousand-islands.md`](3d-environment-thousand-islands.md).
+- **Config** — motor connection, Signal K URL + admin link, camera roles, Power-Pole calibration.
+
+## VS Code debugging
+
+Anything debuggable in this repository (services, daemons, scripts, web apps, tests) must stay launchable from VS Code. Tracked configs:
+
+- [`.vscode/launch.json`](../.vscode/launch.json)
+- [`.vscode/tasks.json`](../.vscode/tasks.json)
+- [`.vscode/extensions.json`](../.vscode/extensions.json)
+- [`.vscode/settings.json`](../.vscode/settings.json)
+
+Launch targets include the mock daemon, pytest (suite and current file), i-Pilot CLI `--mock`, the Vite app with a browser debugger, a compound daemon+web session, and debugpy attach for Docker/remote.

@@ -1,0 +1,49 @@
+# Copy to local-config/config.yaml (gitignored). Never commit a real motor MAC
+# or camera credentials. Unconfigured daemon defaults to --mock / sim mode.
+mode: mock
+device: null
+mac: null
+channel: null
+signalk:
+  url: ws://127.0.0.1:3000/signalk/v1/stream
+  admin_url: http://127.0.0.1:3000/admin/
+  udp_host: 127.0.0.1
+  udp_port: 8375
+  enabled: true
+timeouts:
+  poll_interval_s: 0.5
+  link_watchdog_s: 1.25
+  reconnect_wait_s: 1.7
+  steer_heartbeat_s: 0.45
+  max_steer_hold_s: 8.0
+cameras:
+  - id: port-environment
+    role: port-environment
+    label: Port environment (Power-Pole)
+    url: synthetic://port-environment
+    enabled: true
+  - id: bow
+    role: bow
+    label: Bow / trolling motor
+    url: synthetic://bow
+    enabled: true
+  - id: stern
+    role: stern
+    label: Stern / engine
+    url: synthetic://stern
+    enabled: true
+  - id: poling-platform
+    role: poling-platform
+    label: Poling platform
+    url: synthetic://poling-platform
+    enabled: true
+power_pole:
+  camera_role: port-environment
+  pivot: { x: 0.22, y: 0.78 }
+  roi: { x: 0.05, y: 0.35, w: 0.45, h: 0.55 }
+  stowed_max_deg: 15
+  deployed_min_deg: 70
+  travel_s: 3.0
+recorder:
+  enabled: false
+  directory: flight-logs

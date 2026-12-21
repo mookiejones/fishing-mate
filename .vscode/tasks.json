@@ -1,0 +1,91 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "python: install editable",
+      "type": "shell",
+      "command": "python3 -m pip install -e \".[dev]\"",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "web: npm install",
+      "type": "shell",
+      "command": "npm install",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "problemMatcher": []
+    },
+    {
+      "label": "web: vite",
+      "type": "shell",
+      "command": "npm run dev -- --host 127.0.0.1 --port 5173",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "." },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "Local:"
+        }
+      },
+      "dependsOn": ["web: npm install"]
+    },
+    {
+      "label": "web: vite ready",
+      "dependsOn": ["web: vite"],
+      "problemMatcher": []
+    },
+    {
+      "label": "daemon: mock",
+      "type": "shell",
+      "command": "python3 -m fishing_mate.daemon --mock --no-signalk --host 127.0.0.1 --port 8000",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/src",
+          "FISHING_MATE_CONFIG_DIR": "${workspaceFolder}/local-config"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "." },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "Uvicorn running|Application startup complete"
+        }
+      },
+      "dependsOn": ["python: install editable"]
+    },
+    {
+      "label": "dev: daemon + vite",
+      "dependsOn": ["daemon: mock", "web: vite"],
+      "problemMatcher": []
+    },
+    {
+      "label": "pytest",
+      "type": "shell",
+      "command": "python3 -m pytest -q",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "web: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "docker: sim up",
+      "type": "shell",
+      "command": "docker compose --profile sim up --build",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

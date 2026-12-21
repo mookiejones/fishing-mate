@@ -1,8 +1,8 @@
 # Fishing Mate
 
-Fishing Mate is inshore boat-automation software for a **1994 ActionCraft 1890 Flatsmaster**. The first target is a **legacy Bluetooth Minn Kota i-Pilot** trolling motor (**iPilot16**, firmware **1.35**). Compute lives on a **Jetson Orin Nano 8GB Developer Kit** on the boat; **macOS** is the local development and test machine.
+Fishing Mate is inshore boat-automation software for a **1994 ActionCraft 1890 Flatsmaster**. The first target is a **legacy Bluetooth Minn Kota i-Pilot** trolling motor (**iPilot16**, firmware **1.35**). Compute lives on a **Jetson Orin Nano 8GB Developer Kit (P3766)** on the boat; **macOS** is the local development and test machine.
 
-This repository starts with protocol notes and a **read-only** Bluetooth Classic SPP status poller. Motor actuation is out of scope until safety controls exist.
+The motor speaks Bluetooth Classic Serial Port Profile (SPP). Protocol details live in [`docs/protocol.md`](docs/protocol.md). System architecture lives in [`docs/architecture.md`](docs/architecture.md). The optional future Thousand Islands / Banana River 3D roadmap lives in [`docs/3d-environment-thousand-islands.md`](docs/3d-environment-thousand-islands.md). The typed controller lives in `src/fishing_mate/ipilot/` and uses the Python 3.11+ standard library only. The FastAPI daemon, Signal K bridge, and Mac simulator live in `src/fishing_mate/daemon/`. The Helm / 3D sim / Config UI lives in `web/`.
 
 ## Hardware
 
@@ -10,66 +10,166 @@ This repository starts with protocol notes and a **read-only** Bluetooth Classic
 |------|------|
 | ActionCraft 1890 Flatsmaster (1994) | Boat |
 | Minn Kota i-Pilot (legacy Bluetooth, iPilot16 FW 1.35) | Trolling motor |
-| Jetson Orin Nano 8GB Developer Kit | On-boat compute (Linux) |
+| Simrad GO XSE 9 | Chartplotter / NMEA 2000 |
+| Power-Pole PRO-4120-1 | Port stern, off the engine bracket |
+| IP67 PoE cameras | Poling platform |
+| Jetson Orin Nano 8GB Developer Kit (P3766) | On-boat compute (Linux) |
 | macOS | Local development and testing |
 
-The motor speaks Bluetooth Classic Serial Port Profile (SPP). Pair it before any live test. Protocol details live in [`docs/protocol.md`](docs/protocol.md).
+Pair the motor before any live test. Keep the **physical i-Pilot remote and kill switch** in hand before any actuation.
+
+## Hardware Wiring & Packaging
+
+Compact marine layout for the 1994 ActionCraft 1890 Flatsmaster. All active electronics live in a lunchbox-sized dry enclosure at the **center console**. The poling platform carries cameras and passive cabling only. The bow trolling motor stays wireless.
+
+```mermaid
+flowchart TB
+  subgraph platform ["Poling platform underside — cameras only, no active electronics"]
+    DUO["Back-to-back 180° Reolink Duo 2V/3V domes<br/>360° coverage"]
+    FWD["Optional forward Reolink RLC-820A<br/>long-range; white spotlights off"]
+    SEAL["Unused 12V / reset pigtails:<br/>adhesive marine heat-shrink"]
+  end
+
+  CAT6["One outdoor Cat6 per camera<br/>down a single platform leg<br/>dielectric grease + waterproof RJ45 glands<br/>or slim IP67 junction box flush under the deck"]
+
+  subgraph console ["Center console — compact dry enclosure, ~lunchbox-sized"]
+    BATT["Fused 12V house battery feed<br/>no inverter"]
+    POE["Compact 12V-input 4-port industrial PoE switch<br/>boosts 12V boat power to 48V 802.3af"]
+    DCDC["Regulated 12V-to-19V or regulated 12V DC-DC<br/>holds Jetson up through outboard cranking"]
+    JETSON["Jetson Orin Nano 8GB P3766<br/>Fishing Mate + Signal K"]
+  end
+
+  SIMRAD["Simrad GO XSE 9<br/>NMEA 2000 backbone"]
+  MOTOR["Bow Minn Kota Riptide i-Pilot<br/>Bluetooth Classic SPP — no wires to the bow"]
+
+  DUO --> CAT6
+  FWD --> CAT6
+  SEAL -.-> DUO
+  CAT6 --> POE
+  BATT --> POE
+  BATT --> DCDC
+  DCDC --> JETSON
+  POE -->|"1 Ethernet uplink"| JETSON
+  JETSON -->|"2-wire CAN_H / CAN_L<br/>no 120Ω terminator, no 12V bus wire"| SIMRAD
+  JETSON -.->|"wireless SPP"| MOTOR
+```
+
+### Poling platform (underside)
+
+- Mount up to **2–3 IP67 PoE cameras**: back-to-back 180° Reolink Duo 2V/3V domes for 360° coverage, plus an optional forward Reolink RLC-820A for long-range.
+- Disable white spotlights. At night use **stealth 850 nm IR only** so the operator’s night vision is preserved.
+- Run **one outdoor Cat6 cable per camera** down a single poling-platform leg. Keep active electronics off the platform.
+- Seal unused 12V and reset pigtails with adhesive marine heat-shrink.
+- Use dielectric grease plus waterproof RJ45 glands, or a slim IP67 junction box mounted flush under the deck.
+
+### Center console (compact dry enclosure)
+
+- **Fused 12V house battery feed.** No inverter.
+- **Compact 12V-input 4-port industrial PoE switch** that boosts 12V boat power directly to 48V 802.3af PoE for the cameras, plus one Ethernet uplink to the Jetson.
+- **Regulated 12V-to-19V (or regulated 12V) DC-DC converter** for the Jetson Orin Nano 8GB so outboard cranking does not brown-out reboot the computer.
+- **Jetson Orin Nano 8GB** runs Fishing Mate and Signal K:
+  - 1 Ethernet cable to the PoE switch
+  - 2-wire `CAN_H` / `CAN_L` to the NMEA 2000 backbone / Simrad GO XSE 9 — no 120-ohm terminator and no 12V bus wire on that drop
+  - Wireless Bluetooth Classic SPP to the bow Minn Kota Riptide i-Pilot — no wires to the bow
+
+### Power budget
+
+About **30–40 W** total (**~2.5–3.3 A at 12V**) for 2–3 cameras + Jetson + PoE switch.
+
+Never store a personal Bluetooth MAC address in this repository. Pair the motor locally and keep the address in gitignored `local-config/` only.
 
 ## Repository layout
 
 ```
 .
-├── AGENTS.md                      # Contributor and agent guidance (safety, protocol, tests)
+├── AGENTS.md
 ├── README.md
+├── docker-compose.yml             # sim (Mac) and boat (Jetson) profiles
 ├── docs/
-│   └── protocol.md                # Minn Kota i-Pilot SPP protocol reference
-├── scripts/
-│   └── ipilot_status_test.py      # Read-only SPP handshake + status poll (stdlib only)
-├── src/fishing_mate/              # Python package scaffold
-│   └── __init__.py
+│   ├── protocol.md
+│   ├── architecture.md
+│   └── 3d-environment-thousand-islands.md
+├── scripts/ipilot_status_test.py
+├── src/fishing_mate/
+│   ├── ipilot/                    # Protocol, transports, controller, CLI
+│   └── daemon/                    # FastAPI, safety gate, sim physics, Signal K
+├── web/                           # React + Three.js Helm / Sim / Config
+├── tests/
+├── .vscode/                       # Launch configs for daemon, tests, CLI, web
 └── pyproject.toml
 ```
 
-## Quickstart: read-only status test
-
-The status script uses the Python 3 standard library only. It performs the session handshake and polls idle status (`0xf1`). It never sends steer, prop, speed, Spot-Lock, or AutoPilot commands.
-
-Offline check (no motor required):
+## Quickstart: Mac sim stack
 
 ```bash
+python3 -m pip install -e ".[dev]"
+python3 -m pytest
+cd web && npm install && npm run build
+```
+
+Local (no Docker):
+
+```bash
+python3 -m fishing_mate.daemon --mock --no-signalk
+# another terminal
+cd web && npm run dev
+```
+
+Open `http://127.0.0.1:5173`. The daemon boots **passive**. Tap **Arm Control** before any motor command.
+
+Docker:
+
+```bash
+docker compose --profile sim up --build
+```
+
+- Web UI: `http://127.0.0.1:8080`
+- Daemon: `http://127.0.0.1:8000`
+- Signal K admin: `http://127.0.0.1:3000`
+
+Unconfigured daemon mode is `--mock`. Boat-specific settings belong in gitignored `local-config/config.yaml` (see [`config.example.yaml`](config.example.yaml)).
+
+## VS Code debugging
+
+Open the repo in VS Code and use **Run and Debug**. Tracked configs cover:
+
+- FastAPI daemon in sim/mock mode
+- pytest suite and current test file
+- `fishing_mate.ipilot --mock`
+- `web/` Vite dev server + Chrome debugger
+- Compound daemon + frontend session
+- debugpy attach for Docker/remote (`localhost:5678`)
+
+Anything debuggable in this repository must stay represented in `.vscode/launch.json` and `.vscode/tasks.json`.
+
+## Quickstart: mock controller CLI
+
+```bash
+python3 -m fishing_mate.ipilot --mock
+python3 -m fishing_mate.ipilot --mock --once
+```
+
+## Quickstart: read-only telemetry
+
+```bash
+python3 -m fishing_mate.ipilot --mock --read-only
+python3 -m fishing_mate.ipilot --device /dev/cu.iPilot-SerialPort --read-only
+python3 -m fishing_mate.ipilot --mac AA:BB:CC:DD:EE:FF --read-only
 python3 scripts/ipilot_status_test.py --self-test
 ```
 
-### macOS
+## Live control
 
-1. Pair the iPilot motor in **System Settings → Bluetooth**.
-2. Run:
+Live steer, prop, speed, Spot-Lock, AutoPilot, and HSB commands require an explicit confirmation (`CONTROL`) or `--yes` on the CLI, or **Arm Control** in the Helm UI. Steering is a hold: send `release` / lift the button when done. A configurable max steer-hold watchdog sends `0xFF` if a hold is left on. Disconnect, cancel, E-Stop, remote override, and link loss also release steering.
 
-```bash
-python3 scripts/ipilot_status_test.py
-python3 scripts/ipilot_status_test.py --port /dev/cu.iPilot-SerialPort
-```
-
-If `--port` is omitted, the script looks for `/dev/cu.*iPilot*` or `/dev/cu.*i-Pilot*`.
-
-### Jetson / Linux
-
-1. Pair and trust the motor (`bluetoothctl`).
-2. Pass the motor Bluetooth MAC (from `bluetoothctl devices`):
-
-```bash
-python3 scripts/ipilot_status_test.py --addr AA:BB:CC:DD:EE:FF
-python3 scripts/ipilot_status_test.py --addr AA:BB:CC:DD:EE:FF --channel 1
-```
-
-If `--channel` is omitted, the script tries `sdptool` and falls back to channel 1.
-
-Press Ctrl+C to stop polling.
+Firmware-update frames (`F3 11`, `0x06`, `F3 44`) are documented in the protocol spec and are never sent by the controller.
 
 ## Safety
 
-Test **read-only status first**. Confirm the poller reports prop, speed, steer, Spot-Lock, AutoPilot, and HSB correctly before any command path is added.
+Test **read-only status first**. Confirm the poller reports prop, speed, steer, Spot-Lock, AutoPilot, and HSB correctly before enabling control.
 
-Keep the **physical i-Pilot remote and kill switch** in hand and ready before any actuation work. Software must never be the only way to stop the motor.
+Software is never the only cutoff. See [`AGENTS.md`](AGENTS.md) and [`docs/architecture.md`](docs/architecture.md).
 
-See [`AGENTS.md`](AGENTS.md) for contributor rules on telemetry vs. motor commands.
+## Privacy
+
+Never commit personal Bluetooth MAC addresses, camera credentials, `local-config/`, flight logs, or raw capture files.

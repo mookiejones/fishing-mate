@@ -12,10 +12,13 @@ Fishing Mate controls (eventually) a Minn Kota i-Pilot trolling motor on a boat.
   - A **watchdog**: if the control loop, Bluetooth link, or process stalls, the motor must return to a safe idle (prop off / no steer) without waiting on a human click.
 - Always assume the **physical remote and kill switch** remain the primary stop. Software is never the only cutoff.
 - Do not add “helpful” default actuation, background keep-alives that move the motor, or tests that send live motor commands.
+- The FastAPI daemon **always boots passive**. Motor commands require an explicit Arm Control tap. E-Stop or physical-remote activity sends `0xFF` and drops back to passive.
 
 ## Protocol source of truth
 
 [`docs/protocol.md`](docs/protocol.md) is the protocol reference: SPP UUID, `0x50` framing, handshake math, command map, and status bitfields. Prefer that document over memory, app UI labels, or older notes. If a capture or hardware test disagrees with the doc, update the doc in the same change and say what was verified.
+
+System architecture (Helm, Signal K, sim/boat Compose profiles, cameras, safety invariants) lives in [`docs/architecture.md`](docs/architecture.md).
 
 ## Bluetooth transport
 
@@ -34,8 +37,9 @@ Never commit:
 - Android APKs or decompiled trees (`*.apk`, `apk/`)
 - Personal Bluetooth addresses, `.env` files, credentials, or API keys
 - Jetson/ML build products (`*.engine`, `*.trt`, `*.onnx`)
+- Boat-specific `local-config/` contents or flight-recorder JSONL
 
-Use placeholders such as `AA:BB:CC:DD:EE:FF` in docs and examples. Pass real addresses on the command line.
+Use placeholders such as `AA:BB:CC:DD:EE:FF` in docs and examples. Pass real addresses on the command line or store them only in gitignored local config.
 
 ## Testing
 
@@ -43,11 +47,26 @@ Everything that can be checked off the boat **must** be checkable off the boat:
 
 - Offline self-tests for handshake math, framing, and status decode (`python3 scripts/ipilot_status_test.py --self-test`).
 - Mocked transport tests for session flow (challenge/response, frame groups, timeouts) with no radio and no motor.
+- Daemon tests for passive boot, Arm Control, E-Stop, Power-Pole interlock, Signal K deltas, and local config.
 - Do not require a paired i-Pilot, a Jetson, or a boat to land a protocol or parser change.
 - Live hardware tests stay read-only until actuation safeguards exist, and they are never the only verification.
+
+## VS Code debugging
+
+Anything debuggable in this repository (services, daemons, scripts, web apps, tests) **must always** be set up for VS Code debugging in [`.vscode/launch.json`](.vscode/launch.json) and [`.vscode/tasks.json`](.vscode/tasks.json). When you add a new runnable part, add a launch configuration (and a task if it needs a preLaunch step) in the same change. Keep `.vscode/launch.json`, `.vscode/tasks.json`, `.vscode/extensions.json`, and `.vscode/settings.json` tracked; do not ignore those files.
+
+## 3D scene work in Cursor
+
+When developing or refining the 3D environment and 3D scene inside Cursor, prefer using **Claude Sonnet** and **Claude Opus**.
 
 ## Layout
 
 - `docs/protocol.md` — protocol reference
+- `docs/architecture.md` — system architecture
+- `docs/3d-environment-thousand-islands.md` — optional future Thousand Islands / Banana River 3D roadmap
 - `scripts/ipilot_status_test.py` — read-only SPP status test
-- `src/fishing_mate/` — package code as the project grows
+- `src/fishing_mate/ipilot/` — typed SPP protocol, transports, controller, and CLI
+- `src/fishing_mate/daemon/` — FastAPI daemon, sim physics, Signal K bridge
+- `web/` — React/Three.js Helm, 3D Sim & Inspector, Config
+- `tests/` — offline pytest suite (mock motor, no radio)
+- `.vscode/` — editor launch/tasks for daemon, tests, CLI, and web

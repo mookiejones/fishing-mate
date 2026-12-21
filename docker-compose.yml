@@ -1,0 +1,78 @@
+services:
+  signalk:
+    image: signalk/signalk-server:latest
+    profiles: ["sim"]
+    ports:
+      - "3000:3000"
+    volumes:
+      - signalk-data:/home/node/.signalk
+    restart: unless-stopped
+
+  daemon:
+    profiles: ["sim"]
+    build:
+      context: .
+      dockerfile: docker/daemon/Dockerfile
+    environment:
+      FISHING_MATE_CONFIG_DIR: /data/local-config
+      FISHING_MATE_HOST: 0.0.0.0
+      FISHING_MATE_PORT: "8000"
+    command: ["python", "-m", "fishing_mate.daemon", "--mock", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./local-config:/data/local-config
+    depends_on:
+      - signalk
+    restart: unless-stopped
+
+  web:
+    profiles: ["sim"]
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - daemon
+    restart: unless-stopped
+
+  # Jetson Orin Nano boat profile skeleton: BlueZ RFCOMM, SocketCAN, GPU/cameras.
+  daemon-boat:
+    profiles: ["boat"]
+    build:
+      context: .
+      dockerfile: docker/daemon/Dockerfile
+    network_mode: host
+    privileged: true
+    environment:
+      FISHING_MATE_CONFIG_DIR: /data/local-config
+    command: ["python", "-m", "fishing_mate.daemon", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - ./local-config:/data/local-config
+      - /var/run/dbus:/var/run/dbus
+      - /run/udev:/run/udev:ro
+    devices:
+      - /dev:/dev
+    restart: unless-stopped
+
+  signalk-boat:
+    image: signalk/signalk-server:latest
+    profiles: ["boat"]
+    network_mode: host
+    volumes:
+      - signalk-data:/home/node/.signalk
+    restart: unless-stopped
+
+  web-boat:
+    profiles: ["boat"]
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    network_mode: host
+    depends_on:
+      - daemon-boat
+    restart: unless-stopped
+
+volumes:
+  signalk-data:
