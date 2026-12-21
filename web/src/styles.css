@@ -14,7 +14,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #root { margin: 0; min-height: 100%; max-width: 100%; overflow-x: clip; background: var(--bg); color: var(--text); }
+html, body, #root { margin: 0; min-height: 100%; max-width: 100%; background: var(--bg); color: var(--text); }
 button, input, select { font: inherit; }
 a { color: inherit; }
 
@@ -123,9 +123,13 @@ main { flex: 1; padding: 16px; }
   nav a { white-space: nowrap; padding: 8px 10px; }
   .scene-wrap, .inspector { min-height: 320px; }
   .sim-layout { min-height: auto; grid-template-columns: minmax(0, 1fr); }
-  main { padding: 10px; overflow-x: clip; max-width: 100%; }
+  main { padding: 10px; max-width: 100%; }
+  .helm-page { padding-bottom: 220px; }
   .helm-safety-bar {
-    position: sticky; top: 0; z-index: 6;
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20;
+    margin: 0; border-radius: 14px 14px 0 0;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 24px #0008;
   }
   .helm-safety-bar .btn { flex: 1 1 calc(50% - 10px); white-space: nowrap; }
   .helm-safety-bar .btn.warn { flex: 1 1 100%; }
