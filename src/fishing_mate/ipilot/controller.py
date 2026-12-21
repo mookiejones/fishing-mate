@@ -410,6 +410,9 @@ class IPilotController:
         version = parse_version_record(version_payload)
         with self._lock:
             self._version = version
+            # Handshake can take longer than the 1.25 s poll watchdog after a
+            # reconnect wait (~1.7 s). Treat session start as a fresh link.
+            self._last_poll_monotonic = time.monotonic()
 
     def _run_loop(self) -> None:
         next_poll = time.monotonic()

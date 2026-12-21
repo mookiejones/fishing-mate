@@ -177,6 +177,30 @@ def test_hsb_delays_next_poll() -> None:
         controller.disconnect()
 
 
+def test_reconnect_after_watchdog_window() -> None:
+    """Reconnect wait can exceed the 1.25 s poll watchdog; the first poll must still succeed."""
+    controller, motor = make_controller(
+        header_timeout_s=0.15,
+        payload_timeout_s=0.1,
+        reconnect_wait_s=0.05,
+        poll_interval_s=0.05,
+        link_watchdog_s=0.2,
+    )
+    try:
+        controller.connect()
+        controller.wait_for_status()
+        motor.drop_replies = True
+        wait_until(lambda: controller.connected is False, timeout=2.0)
+        time.sleep(0.45)
+        motor.drop_replies = False
+        wait_until(lambda: controller.connected is True, timeout=2.0)
+        wait_until(lambda: controller.latest_status() is not None, timeout=2.0)
+        time.sleep(0.3)
+        assert controller.connected
+    finally:
+        controller.disconnect()
+
+
 def test_reconnect_after_timeout() -> None:
     controller, motor = make_controller(
         header_timeout_s=0.15,
