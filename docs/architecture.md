@@ -136,11 +136,20 @@ Boat-specific settings live only in gitignored `local-config/` (typically `local
 
 ## Web app
 
-`web/` is a React + TypeScript + Vite + Three.js (`@react-three/fiber`, `@react-three/drei`) app:
+`web/` is a React + TypeScript + Vite + Three.js (`@react-three/fiber`, `@react-three/drei`) app with a marine-MFD 2D chrome around the existing 3D scene:
 
-- **Helm** — sunlight-friendly Arm Control, E-Stop, press-and-hold steer, speed, Prop/Spot-Lock/AutoPilot/HSB, Power-Pole badge, interlock banner, Signal K-style gauges.
-- **3D Sim & Inspector** — boat scene, environment/fault controls, split-pane protocol inspector. Optional future roadmap for a Banana River / Thousand Islands 3D world off Ramp Road, Cocoa Beach: [`3d-environment-thousand-islands.md`](3d-environment-thousand-islands.md).
-- **Config** — motor connection, Signal K URL + admin link, camera roles, Power-Pole calibration.
+- **Helm** — Arm Control, E-Stop, press-and-hold steer, speed, Prop/Spot-Lock/Heading Lock/HSB, SVG compass and SOG instruments, i-Pilot cluster, 3-state Power-Pole graphic, and link/Signal K/battery strip. On a phone the Arm / E-Stop bar stays pinned and measured so Clear E-Stop never covers controls.
+- **3D Sim & Inspector** — full-bleed boat scene with floating telemetry HUD, camera/layer segments, docked drive panel, and collapsible protocol inspector. Optional future roadmap for a Banana River / Thousand Islands 3D world off Ramp Road, Cocoa Beach: [`3d-environment-thousand-islands.md`](3d-environment-thousand-islands.md).
+- **Config** — motor connection, Signal K URL + admin link, camera roles, Power-Pole calibration, in the same MFD panel/table aesthetic.
+
+Two transports share the same UI:
+
+| Transport | When | Path |
+|-----------|------|------|
+| Live daemon | Local Vite/dev, Docker sim, Jetson boat | REST `/api/*` + WebSocket `/ws/helm` and `/ws/inspector` |
+| Browser sim | `VITE_STANDALONE_SIM=true`, or no daemon reachable | In-browser engine in `web/src/sim/` |
+
+The GitHub Pages build (`https://mookiejones.github.io/fishing-mate/`) is the standalone browser simulator: Helm, 3D Sim, Config, physics, i-Pilot mock, Power-Pole travel, Signal K deltas, and the same Arm / E-Stop / steer-watchdog safety gate, with no backend. Fonts are bundled locally so the UI works offline on the boat network and on Pages.
 
 ## VS Code debugging
 

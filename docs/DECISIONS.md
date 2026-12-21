@@ -6,6 +6,14 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
+## 2026-12-21 — Marine-MFD UI and standalone GitHub Pages simulator
+
+- **2D UI:** Helm, 3D Sim HUD, Config, and navigation use a marine multi-function display language inspired by Simrad NSX / Garmin GPSMAP / Raymarine Axiom: matte obsidian surfaces, 1 px hairline borders, Inter + JetBrains Mono bundled locally, and `tabular-nums` on every numeric readout. Crimson is reserved for E-Stop and faults; amber for warnings, Power-Pole travel, and passive/disarmed states; cyan/teal for live telemetry and engaged modes.
+- **Instruments:** Helm shows an SVG compass rose with heading and COG bugs, an SOG arc, an i-Pilot steer/prop/Spot-Lock/heading-lock/stow cluster, a 3-state Power-Pole graphic, and a compact link / Signal K / battery strip. The 3D canvas is full-bleed with floating HUD overlays and a docked drive panel. The existing Flatsmaster boat, water, and lagoon in `web/src/scene/` are unchanged.
+- **Standalone simulator:** `web/src/sim/` ports the daemon physics, mock i-Pilot, Power-Pole travel, Signal K deltas, config, and safety gate (passive boot, Arm Control, E-Stop latch, steer heartbeat/max-hold watchdog, Power-Pole interlock, no pipelined control frames). GitHub Pages builds with `VITE_STANDALONE_SIM=true` and `VITE_BASE_PATH=/fishing-mate/`. If the FastAPI daemon is unreachable, the web app falls back to the same browser engine and shows a `BROWSER SIM` badge. Live REST/WebSocket transport is unchanged for Mac sim and Jetson boat runs.
+- **Offline assets:** Fonts and UI assets ship inside `web/`; the Pages build does not load CDN fonts, scripts, or images.
+- **Model use:** Claude Sonnet / Claude Opus stay reserved for 3D scene and environment work. Default models are used for UI, simulator, docs, and CI.
+
 ## 2026-12-21 — 3D sim visual upgrade (ActionCraft 1890 Flatsmaster)
 
 - **Visual model dimensions:** The 3D boat is modeled at **18'11" LOA × 8'0" beam** (5.77 m × 2.44 m), per Charles and the multi-angle reference photos. It has a modified-V flats hull, flared bow, rising sheerline, dark rub rail, wide non-skid gunwales, raised fore and aft casting decks with flush hatch seams, a recessed cockpit, a full-width aft bench, and a low-profile center console. The console carries a stainless grab rail, a smoked windscreen, a helm wheel, a throttle, and a live Simrad GO XSE 9 screen.

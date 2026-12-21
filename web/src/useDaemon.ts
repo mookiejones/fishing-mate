@@ -1,18 +1,22 @@
 import { useEffect, useState } from "react";
-import { api, helmSocket } from "./api";
+import { resolveTransport, type TransportKind } from "./transport";
 import type { DaemonState } from "./types";
 
 export function useDaemon(): {
   state: DaemonState | null;
   error: string | null;
+  transport: TransportKind | null;
   refresh: () => Promise<void>;
 } {
   const [state, setState] = useState<DaemonState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [transport, setTransport] = useState<TransportKind | null>(null);
 
   const refresh = async () => {
     try {
-      setState(await api.state());
+      const live = await resolveTransport();
+      setState(await live.state());
+      setTransport(live.kind);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -20,33 +24,54 @@ export function useDaemon(): {
   };
 
   useEffect(() => {
-    void refresh();
-    let socket: WebSocket | null = null;
-    let closed = false;
-    const connect = () => {
-      socket = helmSocket();
-      socket.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data) as { type?: string; state?: DaemonState };
-          if (payload.state) setState(payload.state);
-        } catch {
-          /* ignore malformed frames */
-        }
-      };
-      socket.onclose = () => {
-        if (!closed) window.setTimeout(connect, 800);
-      };
-    };
-    connect();
-    const poll = window.setInterval(() => {
-      void refresh();
-    }, 1000);
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const live = await resolveTransport();
+        if (cancelled) return;
+        setTransport(live.kind);
+        unsubscribe = live.subscribeState((next) => {
+          setState(next);
+          setError(null);
+        });
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+      }
+    })();
     return () => {
-      closed = true;
-      window.clearInterval(poll);
-      socket?.close();
+      cancelled = true;
+      unsubscribe?.();
     };
   }, []);
 
-  return { state, error, refresh };
+  return { state, error, transport, refresh };
+}
+
+export function useInspectorEvents(): InspectorEventState {
+  const [events, setEvents] = useState<InspectorEventState["events"]>([]);
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    void (async () => {
+      const live = await resolveTransport();
+      if (cancelled) return;
+      unsubscribe = live.subscribeInspector((payload) => {
+        if (payload.events && Array.isArray(payload.events)) {
+          setEvents((payload.events as InspectorEventState["events"]).slice(-80));
+          return;
+        }
+        setEvents((prev) => [...prev.slice(-120), payload]);
+      });
+    })();
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, []);
+  return { events };
+}
+
+interface InspectorEventState {
+  events: import("./types").InspectorEvent[];
 }

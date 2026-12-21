@@ -80,6 +80,47 @@
       "problemMatcher": []
     },
     {
+      "label": "web: test",
+      "type": "shell",
+      "command": "npm test",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "web: standalone pages build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": {
+        "cwd": "${workspaceFolder}/web",
+        "env": {
+          "VITE_BASE_PATH": "/fishing-mate/",
+          "VITE_STANDALONE_SIM": "true"
+        }
+      },
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "web: standalone vite",
+      "type": "shell",
+      "command": "npm run dev -- --host 127.0.0.1 --port 5174",
+      "options": {
+        "cwd": "${workspaceFolder}/web",
+        "env": { "VITE_STANDALONE_SIM": "true" }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "." },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "Local:"
+        }
+      },
+      "dependsOn": ["web: npm install"]
+    },
+    {
       "label": "docker: sim up",
       "type": "shell",
       "command": "docker compose --profile sim up --build",
