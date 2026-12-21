@@ -1,5 +1,6 @@
 import { api } from "../api";
 import type { DaemonState } from "../types";
+import { DeployPoleIcon, StowPoleIcon } from "./icons";
 import PowerPoleGraphic from "./PowerPoleGraphic";
 
 export default function PowerPoleControls({
@@ -26,10 +27,16 @@ export default function PowerPoleControls({
       {showGraphic && <PowerPoleGraphic angleDeg={state.power_pole.angle_deg} state={state.power_pole.state} />}
       <div className="row pole-row">
         <button type="button" className="btn pole-btn" onClick={() => run(() => api.powerPole({ action: "stow" }))}>
-          STOW POLE
+          <span className="btn-icon">
+            <StowPoleIcon />
+          </span>
+          <span className="btn-label">STOW POLE</span>
         </button>
         <button type="button" className="btn pole-btn" onClick={() => run(() => api.powerPole({ action: "deploy" }))}>
-          DEPLOY POLE
+          <span className="btn-icon">
+            <DeployPoleIcon />
+          </span>
+          <span className="btn-label">DEPLOY POLE</span>
         </button>
       </div>
       {showSlider && (

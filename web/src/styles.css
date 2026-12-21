@@ -150,13 +150,23 @@ main { flex: 1; padding: 10px; }
   min-height: var(--touch-primary); min-width: 0; border: var(--hairline); padding: 12px 16px;
   background: #1a2129; color: var(--text); font-weight: 700; cursor: pointer;
   letter-spacing: 0.08em; font-size: 13px; text-transform: uppercase;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
 }
+.btn-icon {
+  display: inline-flex; width: 22px; height: 22px; flex: 0 0 22px; pointer-events: none;
+}
+.btn-icon svg { width: 100%; height: 100%; display: block; }
+.btn-label { line-height: 1.1; }
+.steer-pad .btn-icon, .pole-btn .btn-icon { width: 26px; height: 26px; flex-basis: 26px; }
+.mode-row .btn { flex-direction: column; gap: 4px; padding: 8px 8px 10px; min-height: 64px; letter-spacing: 0.06em; }
+.mode-row .btn-icon { width: 26px; height: 26px; flex-basis: 26px; }
 .btn.secondary { min-height: var(--touch-secondary); font-size: 12px; padding: 10px 14px; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn:active:not(:disabled) { filter: brightness(1.18); transform: translateY(1px); }
 .btn.arm { background: #102226; color: var(--cyan); border-color: #1d4a52; flex: 1; font-size: 15px; }
 .btn.estop { background: var(--crimson); color: #fff; border-color: #8a1830; flex: 1; font-size: 16px; }
-.btn.hold, .steer-pad { flex: 1; min-height: var(--touch-steer); font-size: 15px; }
+.btn.hold, .steer-pad { flex: 1; min-height: var(--touch-steer); font-size: 14px; letter-spacing: 0.04em; padding: 10px 8px; white-space: nowrap; }
+.btn-label { white-space: nowrap; }
 .btn.active, .btn.engaged, .btn.held { border-color: var(--cyan); color: var(--cyan); }
 .btn.held, .steer-pad.held {
   background: #16343c; box-shadow: 0 0 0 2px var(--cyan), 0 0 16px rgba(62, 200, 216, 0.28);
@@ -228,6 +238,31 @@ main { flex: 1; padding: 10px; }
 .inspector-dock h2, .drive-dock h2, .pole-dock h2 {
   margin: 0 0 6px; font-size: 11px; letter-spacing: 0.14em; color: var(--label);
 }
+.floating-dock.dragging { z-index: 6; }
+.dock-handle {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 8px;
+  cursor: grab; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.dock-handle:active, .floating-dock.dragging .dock-handle { cursor: grabbing; }
+.dock-handle h2 {
+  margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  letter-spacing: 0.1em;
+}
+.dock-handle .num { white-space: nowrap; flex: 0 0 auto; font-size: 11px; }
+.dock-grip {
+  display: inline-flex; width: 22px; height: 22px; color: var(--label); flex: 0 0 22px;
+}
+.dock-grip svg, .dock-icon-btn svg { width: 22px; height: 22px; display: block; }
+.dock-icon-btn {
+  min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent;
+  color: var(--label); display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; touch-action: manipulation;
+}
+.dock-icon-btn:active, .dock-hide:hover { color: var(--cyan); }
+.floating-dock.dock-moved { max-height: calc(100% - 16px); right: auto; bottom: auto; }
+.drive-dock.dock-moved { width: min(360px, calc(100% - 16px)); }
+.pole-dock.dock-moved { width: min(340px, calc(100% - 16px)); }
 .dock-env { margin-top: 12px; display: grid; gap: 10px; }
 .dock-env label, .form-grid label, .sliders label, .touch-slider {
   display: grid; gap: 6px; color: var(--label); font-size: 12px;

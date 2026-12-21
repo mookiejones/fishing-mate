@@ -26,7 +26,7 @@ export default function IPilotCluster({ motor }: { motor: MotorState }) {
         <strong className="num">{stow}</strong>
       </div>
       <div className="cluster-cell">
-        <span className="label">HSB</span>
+        <span className="label">HIGH SPEED</span>
         <strong className={`num ${motor.high_speed_bypass ? "live" : ""}`}>{motor.high_speed_bypass ? "ON" : "OFF"}</strong>
       </div>
     </div>

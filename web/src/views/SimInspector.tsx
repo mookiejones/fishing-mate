@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { api } from "../api";
+import FloatingDock, { readDockOpen, writeDockOpen } from "../mfd/FloatingDock";
 import HelmControls from "../mfd/HelmControls";
 import PowerPoleControls from "../mfd/PowerPoleControls";
 import SafetyBar, { useSafetyBarInset } from "../mfd/SafetyBar";
@@ -22,8 +23,8 @@ export default function SimInspector() {
   const [hud, setHud] = useState(true);
   const [layers, setLayers] = useState<SceneLayers>({ vectors: true, wake: true, grid: false });
   const [poleVisual, setPoleVisual] = useState<PowerPoleVisualState>("stowed");
-  const [dockOpen, setDockOpen] = useState(true);
-  const [poleOpen, setPoleOpen] = useState(true);
+  const [dockOpen, setDockOpen] = useState(() => readDockOpen("drive"));
+  const [poleOpen, setPoleOpen] = useState(() => readDockOpen("pole"));
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const safetyBar = useRef<HTMLDivElement>(null);
@@ -34,6 +35,14 @@ export default function SimInspector() {
   const ipilot = events.filter((event) => event.type === "ipilot");
   const signalk = events.filter((event) => event.type === "signalk");
   const toggle = (key: keyof SceneLayers) => setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  const setDriveOpen = (open: boolean) => {
+    setDockOpen(open);
+    writeDockOpen("drive", open);
+  };
+  const setPolePanelOpen = (open: boolean) => {
+    setPoleOpen(open);
+    writeDockOpen("pole", open);
+  };
 
   return (
     <div className="sim-stage">
@@ -100,7 +109,7 @@ export default function SimInspector() {
               type="button"
               className={`seg-btn ${dockOpen ? "active" : ""}`}
               aria-pressed={dockOpen}
-              onClick={() => setDockOpen(!dockOpen)}
+              onClick={() => setDriveOpen(!dockOpen)}
             >
               Drive
             </button>
@@ -108,17 +117,20 @@ export default function SimInspector() {
               type="button"
               className={`seg-btn ${poleOpen ? "active" : ""}`}
               aria-pressed={poleOpen}
-              onClick={() => setPoleOpen(!poleOpen)}
+              onClick={() => setPolePanelOpen(!poleOpen)}
             >
               Pole
             </button>
           </div>
         </div>
         {dockOpen && (
-          <aside className="drive-dock" aria-label="Trolling motor drive">
-            <header className="panel-head">
-              <h2>Trolling Motor (i-Pilot)</h2>
-            </header>
+          <FloatingDock
+            id="drive"
+            className="drive-dock"
+            ariaLabel="Trolling motor drive"
+            title="Trolling Motor (i-Pilot)"
+            onHide={() => setDriveOpen(false)}
+          >
             {actionError && <div className="banner danger">{actionError}</div>}
             <HelmControls state={state} onError={setActionError} compact />
             <div className="dock-env">
@@ -157,18 +169,23 @@ export default function SimInspector() {
                 </button>
               </div>
             </div>
-          </aside>
+          </FloatingDock>
         )}
         {poleOpen && (
-          <aside className="pole-dock" aria-label="Power-Pole">
-            <header className="panel-head">
-              <h2>Power-Pole</h2>
+          <FloatingDock
+            id="pole"
+            className="pole-dock"
+            ariaLabel="Power-Pole"
+            title="Power-Pole"
+            headerExtra={
               <span className="num muted">
                 {state.power_pole.state.toUpperCase()} · {state.power_pole.angle_deg.toFixed(0)}°
               </span>
-            </header>
+            }
+            onHide={() => setPolePanelOpen(false)}
+          >
             <PowerPoleControls state={state} onError={setActionError} showSlider />
-          </aside>
+          </FloatingDock>
         )}
         {inspectorOpen && (
           <aside className="inspector-dock">

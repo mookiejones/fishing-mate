@@ -1,6 +1,25 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { api } from "../api";
 import type { DaemonState } from "../types";
+import {
+  HeadingLockIcon,
+  HighSpeedIcon,
+  PropIcon,
+  SpeedDownIcon,
+  SpeedUpIcon,
+  SpotLockIcon,
+  SteerLeftIcon,
+  SteerRightIcon,
+} from "./icons";
+
+function ButtonFace({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <>
+      <span className="btn-icon">{icon}</span>
+      <span className="btn-label">{label}</span>
+    </>
+  );
+}
 
 export default function HelmControls({
   state,
@@ -55,7 +74,7 @@ export default function HelmControls({
     void api.release().catch(() => undefined);
   };
 
-  const steerPad = (direction: "left" | "right", label: string) => (
+  const steerPad = (direction: "left" | "right", label: string, icon: ReactNode) => (
     <button
       type="button"
       className={`btn hold steer-pad ${state.steer_hold === direction || held === direction ? "active held" : ""}`}
@@ -66,23 +85,23 @@ export default function HelmControls({
       onLostPointerCapture={endHold}
       onContextMenu={(event) => event.preventDefault()}
     >
-      {label}
+      <ButtonFace icon={icon} label={label} />
     </button>
   );
 
   return (
     <div className={`controls ipilot-controls ${compact ? "compact" : ""}`}>
       <div className="row steer-row">
-        {steerPad("left", "STEER LEFT")}
-        {steerPad("right", "STEER RIGHT")}
+        {steerPad("left", "STEER LEFT", <SteerLeftIcon />)}
+        {steerPad("right", "STEER RIGHT", <SteerRightIcon />)}
       </div>
       <div className="row speed-row">
         <button type="button" className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-down"))}>
-          SPEED −
+          <ButtonFace icon={<SpeedDownIcon />} label="SPEED −" />
         </button>
         <div className="speed-readout num">{state.motor.speed.toFixed(1)}</div>
         <button type="button" className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-up"))}>
-          SPEED +
+          <ButtonFace icon={<SpeedUpIcon />} label="SPEED +" />
         </button>
       </div>
       <div className="row mode-row">
@@ -92,7 +111,7 @@ export default function HelmControls({
           disabled={!state.armed}
           onClick={() => run(() => api.motor("prop"))}
         >
-          PROP
+          <ButtonFace icon={<PropIcon />} label="PROP" />
         </button>
         <button
           type="button"
@@ -100,7 +119,7 @@ export default function HelmControls({
           disabled={!state.armed}
           onClick={() => run(() => api.motor("spot-lock"))}
         >
-          SPOT-LOCK
+          <ButtonFace icon={<SpotLockIcon />} label="SPOT-LOCK" />
         </button>
         <button
           type="button"
@@ -108,7 +127,7 @@ export default function HelmControls({
           disabled={!state.armed}
           onClick={() => run(() => api.motor("autopilot"))}
         >
-          HDG LOCK
+          <ButtonFace icon={<HeadingLockIcon />} label="HDG LOCK" />
         </button>
         <button
           type="button"
@@ -116,7 +135,7 @@ export default function HelmControls({
           disabled={!state.armed}
           onClick={() => run(() => api.motor("hsb"))}
         >
-          HSB
+          <ButtonFace icon={<HighSpeedIcon />} label="HIGH SPEED" />
         </button>
       </div>
     </div>
