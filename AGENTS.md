@@ -59,6 +59,20 @@ Anything debuggable in this repository (services, daemons, scripts, web apps, te
 
 **Claude Sonnet** and **Claude Opus** are reserved strictly for 3D scene and 3D environment work (`web/src/scene/`, lagoon/world, boat remodel). Use the default model for all other work, including the 2D Helm / MFD UI, browser simulator, protocol, daemon, docs, and CI.
 
+## iPad / marine-touch UI
+
+Helm is used on an iPad on a moving flats boat. Keep the Simrad/Garmin marine-MFD look, and keep these 2D control rules:
+
+- **Primary** Helm and Drive controls (`STEER LEFT` / `STEER RIGHT`, `SPEED −` / `SPEED +`, `PROP`, `SPOT-LOCK`, `HDG LOCK`, `HSB`, `STOW POLE`, `DEPLOY POLE`, `ARM CONTROL`, `E-STOP`, `CLEAR E-STOP`) stay at least **56 px** tall, with bold uppercase labels, pressed/held feedback, and **10–12 px** gaps.
+- **Steer pads** stay extra-wide press-and-hold targets, at least **60 px** tall, with a clear highlight while held.
+- **Secondary** controls (nav, camera presets, layer toggles, `REMOTE OVERRIDE`, `LINK LOSS`, Config inputs/selects/buttons) stay at least **48 px** tall.
+- Sliders keep a **≥ 44 px** hit area and a **≥ 28–32 px** thumb.
+- Apply `touch-action: manipulation` on buttons (`touch-action: none` on steer pads and sliders), plus `-webkit-user-select: none`, `user-select: none`, and `-webkit-touch-callout: none`, so iPad Safari hold-to-steer cannot select text, show the magnifier, double-tap zoom, or open a context menu.
+- Steer hold must release on `pointerup`, `pointercancel`, and `lostpointercapture`.
+- Keep **Power-Pole** controls in their own panel/dock, separate from **Trolling Motor (i-Pilot)** controls, on Helm and 3D Sim.
+
+Do not shrink these targets to recover density. Details live in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
 ## Decision log
 
 Design decisions, hardware choices, and requirements established in voice calls or chats **must** be written into [`docs/DECISIONS.md`](docs/DECISIONS.md) (dated, newest first) and into any relevant repo doc (`docs/architecture.md`, `README.md`, `docs/protocol.md`, …) in the same change that acts on them. Nothing should live only in conversation history. If a later decision supersedes an earlier one, mark the old entry superseded rather than deleting it.

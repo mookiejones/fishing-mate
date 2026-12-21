@@ -45,18 +45,19 @@ export default function SafetyBar({
   return (
     <div className="helm-safety-bar" ref={barRef as RefObject<HTMLDivElement>}>
       <button
+        type="button"
         className="btn arm"
         disabled={state.estop || !state.connected}
         onClick={() => run(() => (state.armed ? api.disarm() : api.arm()))}
       >
         {state.armed ? "DISARM" : "ARM CONTROL"}
       </button>
-      <button className="btn estop" onClick={() => run(() => api.estop())}>
+      <button type="button" className="btn estop" onClick={() => run(() => api.estop())}>
         E-STOP
       </button>
       {state.estop && (
-        <button className="btn warn" onClick={() => run(() => api.clearEstop())}>
-          Clear E-Stop
+        <button type="button" className="btn warn" onClick={() => run(() => api.clearEstop())}>
+          CLEAR E-STOP
         </button>
       )}
     </div>

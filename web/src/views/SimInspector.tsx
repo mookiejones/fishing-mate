@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { api } from "../api";
 import HelmControls from "../mfd/HelmControls";
+import PowerPoleControls from "../mfd/PowerPoleControls";
 import SafetyBar, { useSafetyBarInset } from "../mfd/SafetyBar";
 import StatusStrip from "../mfd/StatusStrip";
 import BoatScene, { type SceneLayers } from "../scene/BoatScene";
@@ -22,6 +23,7 @@ export default function SimInspector() {
   const [layers, setLayers] = useState<SceneLayers>({ vectors: true, wake: true, grid: false });
   const [poleVisual, setPoleVisual] = useState<PowerPoleVisualState>("stowed");
   const [dockOpen, setDockOpen] = useState(true);
+  const [poleOpen, setPoleOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const safetyBar = useRef<HTMLDivElement>(null);
@@ -86,20 +88,41 @@ export default function SimInspector() {
                 {key}
               </button>
             ))}
-            <button type="button" className={`seg-btn ${inspectorOpen ? "active" : ""}`} onClick={() => setInspectorOpen(!inspectorOpen)}>
+            <button
+              type="button"
+              className={`seg-btn ${inspectorOpen ? "active" : ""}`}
+              aria-pressed={inspectorOpen}
+              onClick={() => setInspectorOpen(!inspectorOpen)}
+            >
               Inspector
             </button>
-            <button type="button" className={`seg-btn ${dockOpen ? "active" : ""}`} onClick={() => setDockOpen(!dockOpen)}>
+            <button
+              type="button"
+              className={`seg-btn ${dockOpen ? "active" : ""}`}
+              aria-pressed={dockOpen}
+              onClick={() => setDockOpen(!dockOpen)}
+            >
               Drive
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${poleOpen ? "active" : ""}`}
+              aria-pressed={poleOpen}
+              onClick={() => setPoleOpen(!poleOpen)}
+            >
+              Pole
             </button>
           </div>
         </div>
         {dockOpen && (
-          <aside className="drive-dock">
+          <aside className="drive-dock" aria-label="Trolling motor drive">
+            <header className="panel-head">
+              <h2>Trolling Motor (i-Pilot)</h2>
+            </header>
             {actionError && <div className="banner danger">{actionError}</div>}
             <HelmControls state={state} onError={setActionError} compact />
             <div className="dock-env">
-              <label>
+              <label className="touch-slider">
                 Wind <span className="num">{state.environment.wind_speed_mps.toFixed(1)}</span>
                 <input
                   type="range"
@@ -110,7 +133,7 @@ export default function SimInspector() {
                   onChange={(event) => void api.environment({ wind_speed_mps: Number(event.target.value) })}
                 />
               </label>
-              <label>
+              <label className="touch-slider">
                 Current <span className="num">{state.environment.current_speed_mps.toFixed(2)}</span>
                 <input
                   type="range"
@@ -121,26 +144,30 @@ export default function SimInspector() {
                   onChange={(event) => void api.environment({ current_speed_mps: Number(event.target.value) })}
                 />
               </label>
-              <label>
-                Pole <span className="num">{state.power_pole.angle_deg.toFixed(0)}°</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={90}
-                  step={1}
-                  value={state.power_pole.target_deg}
-                  onChange={(event) => void api.powerPole({ angle_deg: Number(event.target.value) })}
-                />
-              </label>
               <div className="row">
-                <button className="btn slim" onClick={() => void api.remoteOverride()}>
-                  Remote override
+                <button type="button" className="btn secondary" onClick={() => void api.remoteOverride()}>
+                  REMOTE OVERRIDE
                 </button>
-                <button className="btn slim" onClick={() => void api.linkLoss(!state.connected ? false : true)}>
-                  {state.connected ? "Link loss" : "Restore link"}
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={() => void api.linkLoss(!state.connected ? false : true)}
+                >
+                  {state.connected ? "LINK LOSS" : "RESTORE LINK"}
                 </button>
               </div>
             </div>
+          </aside>
+        )}
+        {poleOpen && (
+          <aside className="pole-dock" aria-label="Power-Pole">
+            <header className="panel-head">
+              <h2>Power-Pole</h2>
+              <span className="num muted">
+                {state.power_pole.state.toUpperCase()} · {state.power_pole.angle_deg.toFixed(0)}°
+              </span>
+            </header>
+            <PowerPoleControls state={state} onError={setActionError} showSlider />
           </aside>
         )}
         {inspectorOpen && (
