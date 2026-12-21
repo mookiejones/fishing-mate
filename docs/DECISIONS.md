@@ -6,6 +6,20 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
+## 2026-12-21 — Movable and hidable 3D Sim Drive / Power-Pole panels
+
+- **Why:** On iPad Pro portrait (`1032×1376`) the floating `POWER-POLE` and `TROLLING MOTOR (I-PILOT)` docks can cover the boat. Charles needs to shove them aside or hide them without leaving the 3D Sim.
+- **Hide:** Each floating panel header has a ≥ 44×44 px hide (`×`) button. Hide stays synced with the existing bottom `DRIVE` and `POLE` toggles. Open/hidden state is stored in `localStorage` (`fishing-mate.sim.drive.open`, `fishing-mate.sim.pole.open`).
+- **Drag:** Only the header bar is a drag handle, marked with a 6-dot grip. Pointer Events (`pointerdown` / `move` / `up` / `cancel`, `setPointerCapture`) and `touch-action: none` keep iPad Safari drags from orbiting the 3D canvas. Steer pads and sliders never start a panel drag.
+- **Clamp and reset:** Panels stay inside the 3D viewport, accounting for HUD tools and the pinned Arm / E-Stop bar, and re-clamp on resize or orientation change. Custom positions persist in `localStorage`. Double-tap the header or tap the reset icon to snap a panel back to its default dock.
+- **Unchanged:** Helm layout, iPad marine-touch sizes, separated Power-Pole controls, and the 3D Flatsmaster scene in `web/src/scene/`.
+
+## 2026-12-21 — Minn Kota / Power-Pole button iconography
+
+- **Glanceable remote symbols:** Helm and 3D Sim Drive / Power-Pole buttons now carry custom inline SVG icons that match the familiar Minn Kota i-Pilot remote and Power-Pole keypad, so Charles can identify a control at a glance on an iPad on the water. Steer Left / Steer Right use directional steer arrows; Speed − / Speed + use minus and plus; Prop uses a 3-blade propeller; Spot-Lock uses a marine anchor; Heading Lock (`HDG LOCK`) uses a compass / N-arrow; High Speed Bypass uses the Minn Kota rabbit. Stow Pole uses an upward arrow with a retracted spike; Deploy Pole uses a downward arrow with a deployed spike.
+- **Offline marine-instrument style:** Icons are inline SVG only — no icon CDN. Stroke weight is uniform, and every glyph uses `currentColor` so it lights with the button’s idle, engaged, held, and disabled states. The Simrad/Garmin obsidian MFD look, iPad marine-touch sizes (≥ 56 px primary, 64 px steer pads, ≥ 48 px secondary, 12 px gaps, Safari hold protection), and the separated Power-Pole panels stay in place. The 3D Flatsmaster scene in `web/src/scene/` is unchanged.
+- **High Speed Bypass label:** The operator-facing button and i-Pilot cluster label is `HIGH SPEED` instead of cryptic `HSB`. Telemetry fields, REST/WebSocket commands (`hsb`), and protocol internals stay unchanged.
+
 ## 2026-12-21 — iPad marine-touch targets, Power-Pole / i-Pilot UI split, and planned voice commands
 
 - **iPad / marine-touch standard:** Charles will operate Helm on an iPad on a moving flats boat (wet fingers, sunlight, rocking hull). Primary Helm and Drive controls are at least **56 px** tall with bold uppercase labels, tactile pressed/held feedback, and **10–12 px** gaps: `STEER LEFT` / `STEER RIGHT`, `SPEED −` / `SPEED +`, `PROP`, `SPOT-LOCK`, `HDG LOCK`, `HSB`, `STOW POLE`, `DEPLOY POLE`, `ARM CONTROL`, `E-STOP`, `CLEAR E-STOP`. Steer pads are extra-wide press-and-hold targets at least **60 px** tall (implemented at 64 px) with a cyan highlight while held. Secondary controls are at least **48 px** tall: top/bottom nav, camera presets, layer toggles, `REMOTE OVERRIDE`, `LINK LOSS`, and Config inputs/selects/buttons. Sliders keep a **≥ 44 px** hit area and a **32 px** cyan-ring thumb. Future 2D UI work must keep this standard.
