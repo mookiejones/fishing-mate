@@ -1,0 +1,66 @@
+# Decision log
+
+Dated record of design decisions, hardware choices, and requirements agreed in voice calls and chats with Charles. Per [`AGENTS.md`](../AGENTS.md), anything decided in conversation lands here (and in the relevant repo doc) so it does not live only in chat history. Newest entries first. Superseded entries stay, marked as superseded.
+
+Camera model specs below are recorded as discussed. Re-check them against the current Reolink spec sheets before buying.
+
+---
+
+## 2026-12-21 — 3D sim visual upgrade (ActionCraft 1890 Flatsmaster)
+
+- **Visual model dimensions:** The 3D boat is modeled at **18'11" LOA × 8'0" beam** (5.77 m × 2.44 m), per Charles and the multi-angle reference photos. It has a modified-V flats hull, flared bow, rising sheerline, dark rub rail, wide non-skid gunwales, raised fore and aft casting decks with flush hatch seams, a recessed cockpit, a full-width aft bench, and a low-profile center console. The console carries a stainless grab rail, a smoked windscreen, a helm wheel, a throttle, and a live Simrad GO XSE 9 screen.
+- **Open item: physics constants.** `src/fishing_mate/daemon/physics.py` still uses `BOAT_LENGTH_M = 5.72` / `BOAT_BEAM_M = 2.13` (18'9" × ~7'). These were left unchanged in this pass so sim behaviour and tests do not shift. Reconcile them with the 8'0" beam in a dedicated physics change.
+- **Bow i-Pilot visualization:** The bow carries a white saltwater Minn Kota Riptide i-Pilot. The daemon only reports steering as a direction (`0` none, `1` left, `2` right), and the sim only yaws the boat while steer is held. So the 3D head slews to a ±40° deflection while steer is held and recentres on release. Prop spin follows live `prop_on` and speed. Stow/deploy follows `stow_state`.
+- **Stern layout:** The stern has a tubular aluminum poling platform over the transom (4 angled legs, non-skid top, side step). Dual back-to-back dome cameras hang under its deck. A Suzuki 140 is centred on the transom beneath the platform. The PRO-4120-1 Power-Pole sits on the port engine bracket, outboard of the platform's aft port leg so the spike clears the platform in every position.
+- **Environment:** The sim stage is a stylized Banana River / Thousand Islands lagoon. It has a custom water shader (turquoise-to-emerald shallows, visible sand and seagrass, ripples, sun glitter, wake and prop wash tied to speed), low-poly mangrove islands, USCG red-triangle and green-square dayboards, and crab-trap buoys. Everything renders offline: no CDN fonts, HDRs, or image downloads, because the boat network may have no internet.
+- **Camera presets:** `Chase`, `Top-Down` (north-up), `Bow / i-Pilot`, `Poling Platform Cam`. The camera stays attached to the boat frame, so orbit adjustments persist while the boat moves. The HUD, vectors, wake, and grid layers can each be toggled.
+- **Mobile Helm:** The pinned `ARM CONTROL` / `E-STOP` bar reserves bottom scroll padding equal to its live measured height. This includes the extra `Clear E-Stop` row when E-Stop is latched, so the bar never covers the lower gauges.
+
+## 2026-12-21 — Power-Pole three-state 3D modeling and boat reference photos
+
+- **Hardware:** Power-Pole **PRO-4120-1**, port stern, mounted off the engine bracket.
+- **Three modeled states**, driven by live Power-Pole angle and state telemetry:
+  - **Stowed** — fully up. Arms folded vertical, fiberglass spike standing tall above the transom.
+  - **Transitioning** — mid-travel. Covers the daemon's `deploying` and `stowing` states, or any angle between the stowed and deployed thresholds. The rendered angle is smoothly interpolated between telemetry samples, so the dual-arm parallelogram linkage, hydraulic ram, and vertical spike move continuously.
+  - **Deployed** — fully down. Arms swung aft and down, spike driven into the bottom.
+- Telemetry angle `0°` = fully up and `90°` = fully down. The stowed and deployed thresholds come from Power-Pole calibration (defaults `15°` / `70°`).
+- **Reference photos:** Charles will photograph his boat's Power-Pole on the water in all three positions (stowed, transitioning, deployed). The 3D linkage geometry (`web/src/scene/boat/kinematics.ts`, `POLE_GEOMETRY`) will then be refined to match. Do not commit raw photos that show personal identifiers, registration numbers, or dock/launch locations.
+- **Angle detection:** The pole angle comes from the **port-side poling-platform environment camera**, using a repeatable calibration (pivot, ROI, stowed/deployed thresholds). The operator can recalibrate at any time from Config. See [`architecture.md`](architecture.md#cameras-and-vision-roadmap).
+
+## 2026-12-21 — Night vision: IR-only policy
+
+- **Disable all white LED spotlights and floodlights** on the Reolink cameras so Charles's night vision is preserved at the helm.
+- At night, run strictly in **850 nm IR / low-light mode**.
+- Navigate at night using **retroreflective USCG channel markers** plus shape (triangle vs square) and chart disambiguation against the Simrad.
+- If extra range is needed, add an optional **external 850 nm IR illuminator**, never visible white light.
+
+## 2026-12-21 — Camera shortlist, mounting, and IP67 / IK10 ratings
+
+- **Long-range forward candidate (saved):** **Reolink RLC-820A**. 4 mm F/2.0 fixed lens, 4K 8 MP, **IP67**, 18 IR LEDs to ~100 ft, no white spotlight, flat front glass.
+- **Under-poling-platform 360° candidates** (two units back-to-back, 180° each):
+  - **Reolink Duo 2V PoE**: 4K 8 MP dual-lens dome, **IP67 / IK10**, `Ø5.4" × 3.9"`.
+  - **Reolink Duo 3V PoE**: 16 MP dual-lens dome, **IP67 / IK10**, `Ø5.4" × 3.9"`.
+  - **Reolink Duo 3 PoE**: 16 MP flat-lens bar, **IP67**, `7.7" × 4.1" × 2.2"` plus bracket.
+- **Mounting:** Underneath the aft poling platform. **Open check:** confirm clearance with the Suzuki 140 at full tilt before finalizing the camera drop and bracket.
+
+## 2026-12-21 — Polarized (CPL) filter research
+
+- Consumer IP67 PoE cameras do not ship with built-in circular polarizers.
+- An inexpensive add-on **CPL filter** works on **flat-glass** models (**RLC-820A**, **Duo 3** flat-lens bar) to cut water glare.
+- Curved polycarbonate domes (**Duo 2V / Duo 3V**) do not cleanly accept standard CPL filters. Factor this in if glare reduction matters for a given camera position.
+
+## 2026-12-21 — Poling-platform PoE wiring and packaging
+
+- All active electronics live in a compact dry enclosure at the **center console**:
+  - **Jetson Orin Nano 8GB (P3766)**.
+  - A **12V-to-48V PoE switch / injector** fed from the fused 12V house battery.
+  - An **isolated CAN interface** to the **Simrad GO XSE 9** NMEA 2000 backbone.
+- Outdoor Cat6 runs aft from the console to the poling platform and down a single platform leg to the cameras. The platform carries cameras and passive cabling only.
+- The full layout, power budget, and Mermaid diagram are in [`README.md` → Hardware Wiring & Packaging](../README.md#hardware-wiring--packaging).
+
+## 2026-12-21 — Standing repo rules (recorded)
+
+- **VS Code debugging:** Every debuggable component (daemon, scripts, web, tests) must have a `.vscode/launch.json` / `tasks.json` entry. Keep `.vscode/` tracked.
+- **3D work in Cursor:** Prefer **Claude Sonnet** / **Claude Opus** for 3D scene and environment work.
+- **Privacy:** Never commit personal Bluetooth MAC addresses, raw Bluetooth captures (`*.pklg`, `*.pcap*`, `*.btsnoop`, `sysdiagnose*`), APKs, or credentials. Use placeholders such as `AA:BB:CC:DD:EE:FF`.
+- **Decision logging:** Decisions from voice calls and chats are written here and into the relevant docs (see [`AGENTS.md`](../AGENTS.md#decision-log)).

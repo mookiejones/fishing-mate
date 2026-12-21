@@ -67,4 +67,21 @@ One capture pass feeds both the 3D local spots and the vision dataset. Keep the 
 
 ## Relationship to the current sim
 
-The shipping `sim` profile already provides animated water, the ActionCraft mesh, heading/COG vectors, Spot-Lock, and the port-stern Power-Pole. The Banana River Thousand Islands world is a later dressing and data project on top of that scene, not a blocker for Helm, Signal K, or passive-boot safety.
+The shipping `sim` profile already provides a stylized Thousand Islands stage in `web/src/scene/`:
+
+- A custom water shader (turquoise-to-emerald shallows, ripples, sun glitter, speed-driven wake).
+- Low-poly mangrove islands, USCG dayboards, and crab-trap buoys.
+- A detailed 18'11" × 8'0" ActionCraft 1890 Flatsmaster model.
+- Heading/COG vectors, Spot-Lock, and the port-stern Power-Pole.
+
+The island and marker layout (`web/src/scene/world/layout.ts`) is dressing, not charted geography. The GPS-accurate Banana River world above is a later data project on top of that scene, not a blocker for Helm, Signal K, or passive-boot safety.
+
+### Power-Pole three-state model
+
+The port-stern PRO-4120-1 is modeled in three states, driven by live Power-Pole angle and state telemetry:
+
+- **Stowed**: fully up, spike standing above the transom.
+- **Transitioning**: mid-travel, with smooth interpolation of the dual-arm linkage and spike.
+- **Deployed**: fully down, spike in the bottom.
+
+This sits alongside the poling-platform camera angle detection and anytime recalibration described in [`architecture.md`](architecture.md#cameras-and-vision-roadmap). Charles plans to **capture real reference photos of his boat's Power-Pole in each of the three positions on the water**, so the 3D linkage can be refined to match reality. Record that refinement in [`DECISIONS.md`](DECISIONS.md).

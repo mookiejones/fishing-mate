@@ -59,8 +59,13 @@ Anything debuggable in this repository (services, daemons, scripts, web apps, te
 
 When developing or refining the 3D environment and 3D scene inside Cursor, prefer using **Claude Sonnet** and **Claude Opus**.
 
+## Decision log
+
+Design decisions, hardware choices, and requirements established in voice calls or chats **must** be written into [`docs/DECISIONS.md`](docs/DECISIONS.md) (dated, newest first) and into any relevant repo doc (`docs/architecture.md`, `README.md`, `docs/protocol.md`, …) in the same change that acts on them. Nothing should live only in conversation history. If a later decision supersedes an earlier one, mark the old entry superseded rather than deleting it.
+
 ## Layout
 
+- `docs/DECISIONS.md` — dated decision log (voice/chat decisions, hardware choices, requirements)
 - `docs/protocol.md` — protocol reference
 - `docs/architecture.md` — system architecture
 - `docs/3d-environment-thousand-islands.md` — optional future Thousand Islands / Banana River 3D roadmap
