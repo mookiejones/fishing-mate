@@ -1,7 +1,10 @@
+import { lazy, Suspense } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import Helm from "./views/Helm";
-import SimInspector from "./views/SimInspector";
 import ConfigView from "./views/Config";
+
+// Three.js only loads with the 3D view, keeping the phone Helm bundle small.
+const SimInspector = lazy(() => import("./views/SimInspector"));
 
 export default function App() {
   return (
@@ -24,7 +27,14 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/helm" replace />} />
           <Route path="/helm" element={<Helm />} />
-          <Route path="/sim" element={<SimInspector />} />
+          <Route
+            path="/sim"
+            element={
+              <Suspense fallback={<div className="panel">Loading 3D simulator…</div>}>
+                <SimInspector />
+              </Suspense>
+            }
+          />
           <Route path="/config" element={<ConfigView />} />
         </Routes>
       </main>
