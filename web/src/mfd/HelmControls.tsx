@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { api } from "../api";
 import type { DaemonState } from "../types";
 
@@ -11,8 +11,9 @@ export default function HelmControls({
   onError: (message: string) => void;
   compact?: boolean;
 }) {
-  void compact;
   const holdTimer = useRef<number | null>(null);
+  const holdGen = useRef(0);
+  const [held, setHeld] = useState<"left" | "right" | null>(null);
 
   const run = async (fn: () => Promise<unknown>) => {
     try {
@@ -22,9 +23,25 @@ export default function HelmControls({
     }
   };
 
-  const startHold = (direction: "left" | "right") => {
+  const clearHoldTimer = () => {
+    if (holdTimer.current) {
+      window.clearInterval(holdTimer.current);
+      holdTimer.current = null;
+    }
+  };
+
+  const startHold = (direction: "left" | "right", event: PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const gen = ++holdGen.current;
+    setHeld(direction);
     void run(async () => {
       await api.steer(direction);
+      if (holdGen.current !== gen) {
+        await api.release();
+        return;
+      }
+      clearHoldTimer();
       holdTimer.current = window.setInterval(() => {
         void api.heartbeat().catch(() => undefined);
       }, 180);
@@ -32,73 +49,76 @@ export default function HelmControls({
   };
 
   const endHold = () => {
-    if (holdTimer.current) {
-      window.clearInterval(holdTimer.current);
-      holdTimer.current = null;
-    }
+    holdGen.current += 1;
+    setHeld(null);
+    clearHoldTimer();
     void api.release().catch(() => undefined);
   };
 
+  const steerPad = (direction: "left" | "right", label: string) => (
+    <button
+      type="button"
+      className={`btn hold steer-pad ${state.steer_hold === direction || held === direction ? "active held" : ""}`}
+      disabled={!state.armed}
+      onPointerDown={(event) => startHold(direction, event)}
+      onPointerUp={endHold}
+      onPointerCancel={endHold}
+      onLostPointerCapture={endHold}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <div className={`controls ${compact ? "compact" : ""}`}>
-      <div className="row">
-        <button
-          className={`btn hold ${state.steer_hold === "left" ? "active" : ""}`}
-          disabled={!state.armed}
-          onPointerDown={() => startHold("left")}
-          onPointerUp={endHold}
-          onPointerLeave={endHold}
-          onPointerCancel={endHold}
-        >
-          STEER LEFT
-        </button>
-        <button
-          className={`btn hold ${state.steer_hold === "right" ? "active" : ""}`}
-          disabled={!state.armed}
-          onPointerDown={() => startHold("right")}
-          onPointerUp={endHold}
-          onPointerLeave={endHold}
-          onPointerCancel={endHold}
-        >
-          STEER RIGHT
-        </button>
+    <div className={`controls ipilot-controls ${compact ? "compact" : ""}`}>
+      <div className="row steer-row">
+        {steerPad("left", "STEER LEFT")}
+        {steerPad("right", "STEER RIGHT")}
       </div>
-      <div className="row">
-        <button className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-down"))}>
+      <div className="row speed-row">
+        <button type="button" className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-down"))}>
           SPEED −
         </button>
         <div className="speed-readout num">{state.motor.speed.toFixed(1)}</div>
-        <button className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-up"))}>
+        <button type="button" className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-up"))}>
           SPEED +
         </button>
       </div>
-      <div className="row">
-        <button className={`btn ${state.motor.prop_on ? "engaged" : ""}`} disabled={!state.armed} onClick={() => run(() => api.motor("prop"))}>
+      <div className="row mode-row">
+        <button
+          type="button"
+          className={`btn ${state.motor.prop_on ? "engaged" : ""}`}
+          disabled={!state.armed}
+          onClick={() => run(() => api.motor("prop"))}
+        >
           PROP
         </button>
-        <button className={`btn ${state.motor.spot_lock ? "engaged" : ""}`} disabled={!state.armed} onClick={() => run(() => api.motor("spot-lock"))}>
+        <button
+          type="button"
+          className={`btn ${state.motor.spot_lock ? "engaged" : ""}`}
+          disabled={!state.armed}
+          onClick={() => run(() => api.motor("spot-lock"))}
+        >
           SPOT-LOCK
         </button>
-        <button className={`btn ${state.motor.autopilot_on ? "engaged" : ""}`} disabled={!state.armed} onClick={() => run(() => api.motor("autopilot"))}>
+        <button
+          type="button"
+          className={`btn ${state.motor.autopilot_on ? "engaged" : ""}`}
+          disabled={!state.armed}
+          onClick={() => run(() => api.motor("autopilot"))}
+        >
           HDG LOCK
         </button>
-        <button className={`btn ${state.motor.high_speed_bypass ? "engaged" : ""}`} disabled={!state.armed} onClick={() => run(() => api.motor("hsb"))}>
+        <button
+          type="button"
+          className={`btn ${state.motor.high_speed_bypass ? "engaged" : ""}`}
+          disabled={!state.armed}
+          onClick={() => run(() => api.motor("hsb"))}
+        >
           HSB
         </button>
       </div>
-      <div className="row">
-        <button className="btn" onClick={() => run(() => api.powerPole({ action: "stow" }))}>
-          STOW POLE
-        </button>
-        <button className="btn" onClick={() => run(() => api.powerPole({ action: "deploy" }))}>
-          DEPLOY POLE
-        </button>
-      </div>
-      {state.power_pole.interlock_active && (
-        <button className="btn warn" onClick={() => run(() => api.override(!state.power_pole.soft_lock_override))}>
-          {state.power_pole.soft_lock_override ? "Disable soft-lock override" : "Soft-lock override"}
-        </button>
-      )}
     </div>
   );
 }

@@ -6,7 +6,7 @@ This document is the agreed system architecture. Protocol bytes live in [`protoc
 
 ## Goals
 
-- Serve a responsive web app (Helm, 3D Sim & Inspector, Config) on the Jetson’s local boat Wi-Fi hotspot, with home Wi-Fi fallback at the dock.
+- Serve a responsive web app (Helm, 3D Sim & Inspector, Config) on the Jetson’s local boat Wi-Fi hotspot, with home Wi-Fi fallback at the dock. Helm is iPad-first for on-water touch use.
 - Keep real-time motor commands on a direct, low-latency path to the Python FastAPI daemon.
 - Use Signal K as the shared marine telemetry bus.
 - Boot passive. Never move the boat until the operator explicitly arms control.
@@ -138,9 +138,11 @@ Boat-specific settings live only in gitignored `local-config/` (typically `local
 
 `web/` is a React + TypeScript + Vite + Three.js (`@react-three/fiber`, `@react-three/drei`) app with a marine-MFD 2D chrome around the existing 3D scene:
 
-- **Helm** — Arm Control, E-Stop, press-and-hold steer, speed, Prop/Spot-Lock/Heading Lock/HSB, SVG compass and SOG instruments, i-Pilot cluster, 3-state Power-Pole graphic, and link/Signal K/battery strip. On a phone the Arm / E-Stop bar stays pinned and measured so Clear E-Stop never covers controls.
-- **3D Sim & Inspector** — full-bleed boat scene with floating telemetry HUD, camera/layer segments, docked drive panel, and collapsible protocol inspector. Optional future roadmap for a Banana River / Thousand Islands 3D world off Ramp Road, Cocoa Beach: [`3d-environment-thousand-islands.md`](3d-environment-thousand-islands.md).
-- **Config** — motor connection, Signal K URL + admin link, camera roles, Power-Pole calibration, in the same MFD panel/table aesthetic.
+- **Helm** — Arm Control, E-Stop, press-and-hold steer, speed, Prop/Spot-Lock/Heading Lock/HSB, SVG compass and SOG instruments, i-Pilot cluster, and link/Signal K/battery strip. Power-Pole has its own panel (3-state graphic, status, Stow/Deploy) separate from the Trolling Motor (i-Pilot) panel. Primary controls meet the iPad marine-touch standard (≥ 56 px, 10–12 px gaps). On a phone the Arm / E-Stop bar stays pinned and measured so Clear E-Stop never covers controls.
+- **3D Sim & Inspector** — full-bleed boat scene with floating telemetry HUD, camera/layer segments, a docked i-Pilot drive panel, a separate Power-Pole dock, and a collapsible protocol inspector. Optional future roadmap for a Banana River / Thousand Islands 3D world off Ramp Road, Cocoa Beach: [`3d-environment-thousand-islands.md`](3d-environment-thousand-islands.md).
+- **Config** — motor connection, Signal K URL + admin link, camera roles, Power-Pole calibration, in the same MFD panel/table aesthetic, with 48 px touch targets and finger-sized sliders.
+
+iPad Safari hold-to-steer protection (`touch-action`, no text selection/callout, pointer-cancel release) is required on Helm. See [`DECISIONS.md`](DECISIONS.md).
 
 Two transports share the same UI:
 
@@ -150,6 +152,16 @@ Two transports share the same UI:
 | Browser sim | `VITE_STANDALONE_SIM=true`, or no daemon reachable | In-browser engine in `web/src/sim/` |
 
 The GitHub Pages build (`https://mookiejones.github.io/fishing-mate/`) is the standalone browser simulator: Helm, 3D Sim, Config, physics, i-Pilot mock, Power-Pole travel, Signal K deltas, and the same Arm / E-Stop / steer-watchdog safety gate, with no backend. Fonts are bundled locally so the UI works offline on the boat network and on Pages.
+
+## Voice command integration (planned)
+
+Hands-free control is planned for fighting a fish or poling the ActionCraft 1890: “Spot-Lock”, “Drop/Deploy Power-Pole”, “Stow Power-Pole”, “Prop off”, “Speed 3”, “Heading lock”, “E-Stop”. This is architecture only; live mic/STT is not implemented yet.
+
+- **Offline-first:** Thousand Islands use cannot depend on cell service. Speech-to-intent runs locally on the Jetson Orin Nano 8GB (openWakeWord or push-to-talk, local Whisper or Vosk, wind/water VAD). Audio comes from the iPad Helm mic over Web Audio/WebSocket or a Bluetooth marine headset/fob.
+- **Closed vocabulary:** A strict intent grammar maps onto the existing daemon command bus. Free-form LLM output never becomes a motor command.
+- **Same safety gate:** Voice uses the identical daemon path as Helm taps. `E-STOP` / `STOP` / `PROP OFF` / `SPOT-LOCK` always execute immediately. Actuation (`Deploy/Stow Power-Pole`, `Speed N`, `Steer`) requires Helm `ARMED`, obeys the Power-Pole interlock, respects the steer hold/release watchdog, and never pipelines i-Pilot frames.
+- **Confirmation:** Brief spoken TTS plus a visual toast on the iPad Helm report what executed.
+- **Helm hooks:** Future UI work can add push-to-talk and a voice-status indicator in the top status strip without changing the safety gate.
 
 ## VS Code debugging
 

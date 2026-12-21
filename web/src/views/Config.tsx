@@ -163,8 +163,8 @@ export default function ConfigView() {
               ))}
             </tbody>
           </table>
-          <button className="btn arm" onClick={() => void save()}>
-            Save local config
+          <button type="button" className="btn arm" onClick={() => void save()}>
+            SAVE LOCAL CONFIG
           </button>
           {status && <div className="banner ok">{status}</div>}
         </section>
@@ -180,7 +180,7 @@ export default function ConfigView() {
               ["Pivot Y", "pivot", "y"],
             ] as const
           ).map(([label, group, key]) => (
-            <label key={`${group}-${key}`}>
+            <label key={`${group}-${key}`} className="touch-slider">
               {label} <span className="num">{pole[group][key].toFixed(2)}</span>
               <input
                 type="range"
@@ -208,7 +208,7 @@ export default function ConfigView() {
               ["ROI H", "h"],
             ] as const
           ).map(([label, key]) => (
-            <label key={key}>
+            <label key={key} className="touch-slider">
               {label} <span className="num">{pole.roi[key].toFixed(2)}</span>
               <input
                 type="range"
@@ -225,7 +225,7 @@ export default function ConfigView() {
               />
             </label>
           ))}
-          <label>
+          <label className="touch-slider">
             Stowed max angle <span className="num">{pole.stowed_max_deg.toFixed(0)}°</span>
             <input
               type="range"
@@ -240,7 +240,7 @@ export default function ConfigView() {
               }
             />
           </label>
-          <label>
+          <label className="touch-slider">
             Deployed min angle <span className="num">{pole.deployed_min_deg.toFixed(0)}°</span>
             <input
               type="range"
@@ -255,8 +255,8 @@ export default function ConfigView() {
               }
             />
           </label>
-          <button className="btn" onClick={() => void save()}>
-            Save calibration
+          <button type="button" className="btn" onClick={() => void save()}>
+            SAVE CALIBRATION
           </button>
         </section>
       </div>

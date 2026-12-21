@@ -24,6 +24,7 @@ export default function StatusStrip({
         {state.estop ? "E-STOP" : state.armed ? "ARMED" : "PASSIVE"}
       </span>
       {transport === "browser-sim" && <span className="status-item sim-badge">BROWSER SIM</span>}
+      {/* Future voice hook: push-to-talk / voice-status indicator belongs in this strip. */}
     </div>
   );
 }

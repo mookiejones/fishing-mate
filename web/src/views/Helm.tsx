@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import CompassRose from "../mfd/CompassRose";
 import HelmControls from "../mfd/HelmControls";
 import IPilotCluster from "../mfd/IPilotCluster";
-import PowerPoleGraphic from "../mfd/PowerPoleGraphic";
+import PowerPoleControls from "../mfd/PowerPoleControls";
 import SafetyBar, { useSafetyBarInset } from "../mfd/SafetyBar";
 import SogGauge from "../mfd/SogGauge";
 import StatusStrip from "../mfd/StatusStrip";
@@ -62,13 +62,21 @@ export default function Helm() {
             </div>
           </div>
         </section>
-        <section className="panel">
+        <section className="panel ipilot-panel">
           <header className="panel-head">
-            <h2>i-Pilot / Power-Pole</h2>
+            <h2>Trolling Motor (i-Pilot)</h2>
           </header>
           <IPilotCluster motor={state.motor} />
-          <PowerPoleGraphic angleDeg={state.power_pole.angle_deg} state={state.power_pole.state} />
           <HelmControls state={state} onError={setActionError} />
+        </section>
+        <section className="panel pole-panel">
+          <header className="panel-head">
+            <h2>Power-Pole</h2>
+            <span className={`num ${state.power_pole.interlock_active ? "warn-text" : "muted"}`}>
+              {state.power_pole.state.toUpperCase()} · {state.power_pole.angle_deg.toFixed(0)}°
+            </span>
+          </header>
+          <PowerPoleControls state={state} onError={setActionError} />
         </section>
       </div>
     </div>
