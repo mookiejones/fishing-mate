@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fishing-mate"
+version = "0.1.0"
+description = "Inshore boat automation for a 1994 ActionCraft 1890 Flatsmaster with a legacy Bluetooth Minn Kota i-Pilot."
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "Fishing Mate contributors" }]
+
+[tool.setuptools.packages.find]
+where = ["src"]
