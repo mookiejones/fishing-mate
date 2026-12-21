@@ -28,11 +28,15 @@ export default function SimInspector() {
 
   return (
     <div className="sim-layout">
+      {!state.connected && (
+        <div className="banner danger">i-Pilot link lost; watchdog is reconnecting.</div>
+      )}
       <div className="scene-wrap">
         <div className="scene-overlay">
           <span className="badge">HDG {state.boat.heading_deg.toFixed(0)}°</span>
           <span className="badge">COG {state.boat.cog_deg.toFixed(0)}°</span>
           <span className="badge">Pole {state.power_pole.angle_deg.toFixed(0)}°</span>
+          <span className="badge">{state.connected ? "i-Pilot linked" : "LINK LOST"}</span>
         </div>
         <BoatScene state={state} />
       </div>

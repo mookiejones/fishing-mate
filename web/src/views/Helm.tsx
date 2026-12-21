@@ -57,6 +57,11 @@ export default function Helm() {
         <button className="btn estop" onClick={() => run(() => api.estop())}>
           E-STOP
         </button>
+        {state.estop && (
+          <button className="btn warn" onClick={() => run(() => api.clearEstop())}>
+            Clear E-Stop
+          </button>
+        )}
       </div>
       {state.warnings.map((warning) => (
         <div key={warning} className={`banner ${state.estop || state.power_pole.interlock_active ? "danger" : ""}`}>
@@ -85,11 +90,6 @@ export default function Helm() {
           </div>
         </section>
         <section className="panel controls">
-          {state.estop && (
-            <button className="btn warn" onClick={() => run(() => api.clearEstop())}>
-              Clear E-Stop
-            </button>
-          )}
           <div className="row">
             <button
               className={`btn hold ${state.steer_hold === "left" ? "active" : ""}`}

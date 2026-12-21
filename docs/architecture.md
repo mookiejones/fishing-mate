@@ -123,7 +123,7 @@ Boat-specific settings live only in gitignored `local-config/` (typically `local
 `web/` is a React + TypeScript + Vite + Three.js (`@react-three/fiber`, `@react-three/drei`) app:
 
 - **Helm** — sunlight-friendly Arm Control, E-Stop, press-and-hold steer, speed, Prop/Spot-Lock/AutoPilot/HSB, Power-Pole badge, interlock banner, Signal K-style gauges.
-- **3D Sim & Inspector** — boat scene, environment/fault controls, split-pane protocol inspector.
+- **3D Sim & Inspector** — boat scene, environment/fault controls, split-pane protocol inspector. Thousand Islands dressing notes live in [`3d-environment-thousand-islands.md`](3d-environment-thousand-islands.md).
 - **Config** — motor connection, Signal K URL + admin link, camera roles, Power-Pole calibration.
 
 ## VS Code debugging

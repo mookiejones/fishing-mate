@@ -127,10 +127,10 @@ def test_power_pole_interlock_blocks_prop_until_override(runtime: Runtime) -> No
 
 def test_sim_link_loss_restores_after_watchdog(runtime: Runtime) -> None:
     runtime.simulate_link_loss(True)
-    wait_until(lambda: runtime.controller is not None and runtime.controller.connected is False, timeout=8.0)
+    wait_until(lambda: runtime.snapshot()["connected"] is False, timeout=2.0)
     time.sleep(1.4)
     runtime.simulate_link_loss(False)
-    wait_until(lambda: runtime.controller is not None and runtime.controller.connected is True, timeout=8.0)
+    wait_until(lambda: runtime.snapshot()["connected"] is True, timeout=8.0)
     assert runtime.snapshot()["connected"] is True
 
 

@@ -219,6 +219,8 @@ class Runtime:
             raise SafetyError("link-loss injection is only available in mock/sim mode")
         self.motor_sim.drop_replies = bool(lost)
         if lost:
+            # Drop the mock link immediately so the UI does not wait on poll timeouts.
+            self.motor_sim.on_host_disconnect()
             self._release_and_disarm("link-loss")
         else:
             self.last_reason = "link-restored"
@@ -380,6 +382,8 @@ class Runtime:
         if self.controller is not None and not self.controller.connected:
             warnings.append("i-Pilot link lost; watchdog is reconnecting.")
         connected = bool(self.controller and self.controller.connected)
+        if self.mock and self.motor_sim is not None and not self.motor_sim.connected:
+            connected = False
         return {
             "armed": self.armed,
             "mode": "estop" if self.estop_latched else ("armed" if self.armed else "passive"),
