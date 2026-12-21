@@ -1,0 +1,83 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+*.egg-info/
+.eggs/
+dist/
+build/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+.ipynb_checkpoints/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials.json
+credentials.yaml
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+.project
+.classpath
+.settings/
+*.code-workspace
+
+# Bluetooth packet captures
+*.pklg
+*.pcap
+*.pcapng
+*.btsnoop
+sysdiagnose*
+*.sysdiagnose
+
+# Android APKs / decompiled trees
+*.apk
+apk/
+apk_src/
+jadx-output/
+
+# Jetson / ML model and build artifacts
+*.engine
+*.trt
+*.onnx
+*.plan
+*.uff
+*.caffemodel
+*.pt
+*.pth
+*.tflite
+tensorrt_cache/
+models/cache/
