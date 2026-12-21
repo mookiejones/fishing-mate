@@ -1,174 +1,74 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
-import { api } from "../api";
+import { useRef, useState } from "react";
+import CompassRose from "../mfd/CompassRose";
+import HelmControls from "../mfd/HelmControls";
+import IPilotCluster from "../mfd/IPilotCluster";
+import PowerPoleGraphic from "../mfd/PowerPoleGraphic";
+import SafetyBar, { useSafetyBarInset } from "../mfd/SafetyBar";
+import SogGauge from "../mfd/SogGauge";
+import StatusStrip from "../mfd/StatusStrip";
 import { useDaemon } from "../useDaemon";
 
-function Gauge({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="gauge">
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
-/**
- * Mirror the pinned safety bar's live height into a CSS variable so the page
- * reserves matching bottom scroll padding. The bar grows when E-Stop latches
- * (Clear E-Stop wraps to its own row), so a fixed padding would let it cover
- * the lower gauges.
- */
-function useSafetyBarInset(bar: RefObject<HTMLDivElement>, mounted: boolean) {
-  useLayoutEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const root = document.documentElement;
-    const apply = () => {
-      const pinned = window.getComputedStyle(el).position === "fixed";
-      root.style.setProperty("--helm-safety-bar-h", pinned ? `${Math.ceil(el.getBoundingClientRect().height)}px` : "0px");
-    };
-    apply();
-    const observer = new ResizeObserver(apply);
-    observer.observe(el);
-    window.addEventListener("resize", apply);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", apply);
-      root.style.removeProperty("--helm-safety-bar-h");
-    };
-  }, [bar, mounted]);
-}
-
 export default function Helm() {
-  const { state, error } = useDaemon();
-  const holdTimer = useRef<number | null>(null);
+  const { state, error, transport } = useDaemon();
   const safetyBar = useRef<HTMLDivElement>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   useSafetyBarInset(safetyBar, state !== null);
 
-  const run = async (fn: () => Promise<unknown>) => {
-    try {
-      await fn();
-    } catch (err) {
-      window.alert(err instanceof Error ? err.message : String(err));
-    }
-  };
-
-  const startHold = (direction: "left" | "right") => {
-    void run(async () => {
-      await api.steer(direction);
-      holdTimer.current = window.setInterval(() => {
-        void api.heartbeat().catch(() => undefined);
-      }, 180);
-    });
-  };
-
-  const endHold = () => {
-    if (holdTimer.current) {
-      window.clearInterval(holdTimer.current);
-      holdTimer.current = null;
-    }
-    void api.release().catch(() => undefined);
-  };
-
   if (!state) {
-    return <div className="panel">Connecting to Fishing Mate daemon… {error}</div>;
+    return <div className="panel">Connecting to Fishing Mate… {error}</div>;
   }
 
   return (
     <div className={`helm-page ${state.estop ? "estop-latched" : ""}`}>
-      <div className="helm-safety-bar" ref={safetyBar}>
-        <button
-          className="btn arm"
-          disabled={state.estop || !state.connected}
-          onClick={() => run(() => (state.armed ? api.disarm() : api.arm()))}
-        >
-          {state.armed ? "DISARM" : "ARM CONTROL"}
-        </button>
-        <button className="btn estop" onClick={() => run(() => api.estop())}>
-          E-STOP
-        </button>
-        {state.estop && (
-          <button className="btn warn" onClick={() => run(() => api.clearEstop())}>
-            Clear E-Stop
-          </button>
-        )}
-      </div>
+      <SafetyBar state={state} barRef={safetyBar} onError={setActionError} />
+      <StatusStrip state={state} transport={transport} />
+      {(actionError || error) && <div className="banner danger">{actionError || error}</div>}
       {state.warnings.map((warning) => (
-        <div key={warning} className={`banner ${state.estop || state.power_pole.interlock_active ? "danger" : ""}`}>
+        <div
+          key={warning}
+          className={`banner ${state.estop ? "danger" : state.power_pole.interlock_active || !state.armed ? "warn" : ""}`}
+        >
           {warning}
         </div>
       ))}
       <div className="helm-grid">
-        <section className="panel">
-          <h2>Helm</h2>
-          <div className="row" style={{ marginBottom: 12 }}>
-            <span className="badge">{state.estop ? "ESTOP" : state.mode.toUpperCase()}</span>
-            <span className={`badge ${state.power_pole.interlock_active ? "down" : ""}`}>
-              Power-Pole {state.power_pole.state} · {state.power_pole.angle_deg.toFixed(0)}°
+        <section className="panel instruments-panel">
+          <header className="panel-head">
+            <h2>Navigation</h2>
+            <span className="num muted">
+              {state.boat.lat.toFixed(5)}, {state.boat.lon.toFixed(5)}
             </span>
-            <span className="badge">{state.connected ? "i-Pilot linked" : "LINK LOST"}</span>
+          </header>
+          <div className="instrument-row">
+            <CompassRose heading={state.boat.heading_deg} cog={state.boat.cog_deg} />
+            <SogGauge sogMph={state.boat.sog_mph} />
           </div>
-          <div className="gauges">
-            <Gauge label="HEADING" value={`${state.boat.heading_deg.toFixed(0)}°`} />
-            <Gauge label="COG" value={`${state.boat.cog_deg.toFixed(0)}°`} />
-            <Gauge label="SOG" value={`${state.boat.sog_mph.toFixed(1)} mph`} />
-            <Gauge label="DEPTH" value={`${state.boat.depth_m.toFixed(1)} m`} />
-            <Gauge label="SPEED" value={state.motor.speed.toFixed(1)} />
-            <Gauge label="PROP" value={state.motor.prop_on ? "ON" : "OFF"} />
-            <Gauge label="SPOT-LOCK" value={state.motor.spot_lock ? "ON" : "OFF"} />
-            <Gauge label="AUTOPILOT" value={state.motor.autopilot_on ? "ON" : "OFF"} />
+          <div className="readout-grid">
+            <div>
+              <span className="label">COG</span>
+              <strong className="num">{state.boat.cog_deg.toFixed(0).padStart(3, "0")}°</strong>
+            </div>
+            <div>
+              <span className="label">DEPTH</span>
+              <strong className="num">{state.boat.depth_m.toFixed(1)} m</strong>
+            </div>
+            <div>
+              <span className="label">WIND</span>
+              <strong className="num">{state.environment.wind_speed_mps.toFixed(1)} m/s</strong>
+            </div>
+            <div>
+              <span className="label">CURRENT</span>
+              <strong className="num">{state.environment.current_speed_mps.toFixed(2)} m/s</strong>
+            </div>
           </div>
         </section>
-        <section className="panel controls">
-          <div className="row">
-            <button
-              className={`btn hold ${state.steer_hold === "left" ? "active" : ""}`}
-              disabled={!state.armed}
-              onPointerDown={() => startHold("left")}
-              onPointerUp={endHold}
-              onPointerLeave={endHold}
-            >
-              STEER LEFT
-            </button>
-            <button
-              className={`btn hold ${state.steer_hold === "right" ? "active" : ""}`}
-              disabled={!state.armed}
-              onPointerDown={() => startHold("right")}
-              onPointerUp={endHold}
-              onPointerLeave={endHold}
-            >
-              STEER RIGHT
-            </button>
-          </div>
-          <div className="row">
-            <button className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-down"))}>
-              SPEED −
-            </button>
-            <button className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-up"))}>
-              SPEED +
-            </button>
-          </div>
-          <div className="row">
-            <button className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("prop"))}>
-              PROP
-            </button>
-            <button className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("spot-lock"))}>
-              SPOT-LOCK
-            </button>
-            <button className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("autopilot"))}>
-              AUTOPILOT
-            </button>
-            <button className="btn" disabled={!state.armed} onClick={() => run(() => api.motor("hsb"))}>
-              HSB
-            </button>
-          </div>
-          {state.power_pole.interlock_active && (
-            <button
-              className="btn warn"
-              onClick={() => run(() => api.override(!state.power_pole.soft_lock_override))}
-            >
-              {state.power_pole.soft_lock_override ? "Disable soft-lock override" : "Soft-lock override"}
-            </button>
-          )}
+        <section className="panel">
+          <header className="panel-head">
+            <h2>i-Pilot / Power-Pole</h2>
+          </header>
+          <IPilotCluster motor={state.motor} />
+          <PowerPoleGraphic angleDeg={state.power_pole.angle_deg} state={state.power_pole.state} />
+          <HelmControls state={state} onError={setActionError} />
         </section>
       </div>
     </div>

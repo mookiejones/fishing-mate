@@ -104,7 +104,7 @@ Never store a personal Bluetooth MAC address in this repository. Pair the motor 
 ```bash
 python3 -m pip install -e ".[dev]"
 python3 -m pytest
-cd web && npm install && npm run build
+cd web && npm install && npm test && npm run build
 ```
 
 Local (no Docker):
@@ -116,6 +116,8 @@ cd web && npm run dev
 ```
 
 Open `http://127.0.0.1:5173`. The daemon boots **passive**. Tap **Arm Control** before any motor command.
+
+If the daemon is not running, the web app falls back to the in-browser simulator and shows a **BROWSER SIM** badge. The public standalone build is published at [https://mookiejones.github.io/fishing-mate/](https://mookiejones.github.io/fishing-mate/).
 
 Docker:
 

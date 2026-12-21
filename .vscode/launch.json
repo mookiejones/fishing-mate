@@ -11,6 +11,42 @@
       "console": "integratedTerminal"
     },
     {
+      "name": "Web: browser-sim tests (node --test)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--test", "tests/browser-sim.test.ts"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Web: npm test",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["test"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Web: standalone sim (Vite)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--host", "127.0.0.1", "--port", "5174"],
+      "cwd": "${workspaceFolder}/web",
+      "console": "integratedTerminal",
+      "env": {
+        "VITE_STANDALONE_SIM": "true"
+      },
+      "preLaunchTask": "web: npm install",
+      "serverReadyAction": {
+        "pattern": "Local:.*",
+        "uriFormat": "http://127.0.0.1:5174",
+        "action": "debugWithChrome"
+      }
+    },
+    {
       "name": "Daemon: sim/mock",
       "type": "debugpy",
       "request": "launch",

@@ -57,7 +57,7 @@ Anything debuggable in this repository (services, daemons, scripts, web apps, te
 
 ## 3D scene work in Cursor
 
-When developing or refining the 3D environment and 3D scene inside Cursor, prefer using **Claude Sonnet** and **Claude Opus**.
+**Claude Sonnet** and **Claude Opus** are reserved strictly for 3D scene and 3D environment work (`web/src/scene/`, lagoon/world, boat remodel). Use the default model for all other work, including the 2D Helm / MFD UI, browser simulator, protocol, daemon, docs, and CI.
 
 ## Decision log
 
@@ -73,5 +73,6 @@ Design decisions, hardware choices, and requirements established in voice calls 
 - `src/fishing_mate/ipilot/` — typed SPP protocol, transports, controller, and CLI
 - `src/fishing_mate/daemon/` — FastAPI daemon, sim physics, Signal K bridge
 - `web/` — React/Three.js Helm, 3D Sim & Inspector, Config
+- `web/src/sim/` — in-browser simulator engine used by GitHub Pages and offline fallback
 - `tests/` — offline pytest suite (mock motor, no radio)
 - `.vscode/` — editor launch/tasks for daemon, tests, CLI, and web

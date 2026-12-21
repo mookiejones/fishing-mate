@@ -61,6 +61,8 @@ export interface DaemonState {
   };
   recorder: { enabled: boolean; path: string | null };
   steer_hold: string | null;
+  battery?: { voltage: number; percent: number };
+  transport?: "live" | "browser-sim";
 }
 
 export interface InspectorEvent {

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fishing Mate</title>
+    <script>
+      // GitHub Pages SPA fallback: send unknown paths back to the app shell.
+      const base = "/fishing-mate/";
+      const path = window.location.pathname;
+      const rest = path.startsWith(base) ? path.slice(base.length) : path.replace(/^\//, "");
+      window.location.replace(base + "#/" + rest.replace(/\/$/, ""));
+    </script>
+  </head>
+  <body></body>
+</html>
