@@ -63,7 +63,7 @@ When developing or refining the 3D environment and 3D scene inside Cursor, prefe
 
 - `docs/protocol.md` — protocol reference
 - `docs/architecture.md` — system architecture
-- `docs/3d-environment-thousand-islands.md` — 3D sim environment notes
+- `docs/3d-environment-thousand-islands.md` — optional future Thousand Islands / Banana River 3D roadmap
 - `scripts/ipilot_status_test.py` — read-only SPP status test
 - `src/fishing_mate/ipilot/` — typed SPP protocol, transports, controller, and CLI
 - `src/fishing_mate/daemon/` — FastAPI daemon, sim physics, Signal K bridge

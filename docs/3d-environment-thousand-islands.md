@@ -1,102 +1,70 @@
-# 3D environment: Thousand Islands
+# Future roadmap: Thousand Islands 3D environment (Banana River)
 
-This note describes the Fishing Mate 3D simulator environment for Charles’s **1994 ActionCraft 1890 Flatsmaster**, staged on the **Thousand Islands** reach of the Saint Lawrence River. The live scene lives in `web/src/scene/` and is driven by the daemon physics snapshot. When refining this environment inside Cursor, prefer **Claude Sonnet** and **Claude Opus** (see [`AGENTS.md`](../AGENTS.md)).
+**Status: optional / future exploration.** Revisit later. This is not required for the current Mac `sim` stack or the boat Helm.
 
-The current Mac `sim` scene is a working boat-and-water stage: animated water, sky, the flats boat, heading/COG vectors, Spot-Lock ring, bow motor, and port-stern Power-Pole. The Thousand Islands dressing below is the agreed environment target for that same scene.
+Charles’s idea is a real-world 3D simulator of the **Thousand Islands mangrove area off Ramp Road in Cocoa Beach, FL**, on the **Banana River**. The boat is the **1994 ActionCraft 1890 Flatsmaster**. The live inspector scene in `web/src/scene/` stays the current working stage; this document captures the later environment pipeline.
 
-## Why Thousand Islands
+When developing or refining the 3D environment and 3D scene inside Cursor, prefer **Claude Sonnet** and **Claude Opus** ([`AGENTS.md`](../AGENTS.md)).
 
-The boat is a shallow-draft flats hull (~18'9" LOA, ~7' beam) with a bow i-Pilot, a poling platform, and a port-stern Power-Pole. Thousand Islands water matches that use:
+## Why boat video alone is not enough
 
-- Narrow rock channels and shoals instead of open Gulf water
-- Granite islands, pine, and mixed hardwood shoreline
-- Docks, crib piers, and channel markers
-- Current in the river and wind across open pools
-- Short sight lines where a poling-platform camera and a long-range bow camera both matter
+Miles of open Banana River water defeat a “just replay the camera” simulator:
 
-The simulator origin stays a generic local tangent plane. Do not bake personal GPS tracks, dock coordinates, or Bluetooth addresses into the scene or the repo.
+- **Moving water and ripples** change every frame, so a video plate does not stay registered to the hull.
+- **Sun glare** washes out mangrove edges, markers, and the far shoreline.
+- **Swaying mangroves** make photogrammetry and simple mosaics unstable.
+- **Boat pitch and roll** tilt the horizon and break a fixed camera-to-world assumption.
+- **Low water-level camera angles** see trunks, cuts, and docks, and miss island tops, canopy, and the charted shoreline the Simrad uses.
 
-## Coordinate frame
+A useful sim needs a GPS-accurate base world, then high-detail local reconstructions on top of it.
 
-The physics engine uses a 2D-on-water frame that the Three.js scene maps as:
+## Recommended hybrid 3D pipeline
 
-| Physics | Scene |
-|---------|--------|
-| `x_m` east | `+X` |
-| `y_m` north | `-Z` |
-| heading `0°` north, clockwise | yaw `-heading` |
-| water plane | `Y = 0` |
+### 1. GPS-accurate base world
 
-Boat pose, heading, COG, SOG, Spot-Lock target, motor steer/prop, and Power-Pole angle all come from `/api/state` and the Helm WebSocket. The 3D view is a visualization of that state.
+Build the wide-area stage from public geospatial sources so islands, cuts, channels, and depths match the **Simrad GO X SE 9**:
 
-## Current scene (`sim`)
+- **NOAA ENC / bathymetry** for channels, spoil areas, and charted depths
+- **USGS LiDAR elevation** for mangrove island height and shoreline
+- **Aerial / satellite imagery** for land cover and large landmarks
 
-Implemented now:
+This base world is the navigation skeleton. It does not need photoreal leaves; it needs the same geography the chartplotter shows.
 
-- `@react-three/fiber` canvas with drei `Sky` and `OrbitControls`
-- Animated water plane (vertex waves)
-- Stylized ActionCraft hull, console, poling platform, outboard
-- Bow trolling motor: rotating head, stowed/deployed shaft, prop spin
-- Port-stern Power-Pole off the engine bracket, `0°–90°`
-- Heading vector (gold) and COG vector (cyan)
-- Spot-Lock target ring when Spot-Lock is active
-- Environment sliders for wind, current, and Power-Pole angle
+### 2. Photorealistic local spots (3D Gaussian splatting / photogrammetry)
 
-Not yet dressed: islands, shoreline, markers, docks, or river current visualization beyond the boat’s drift.
+On the water, capture **synchronized camera frames + Signal K GPS / heading / IMU telemetry**. Reconstruct high-detail landmarks and align them onto the base world:
 
-## Target Thousand Islands dressing
+- Ramp Road launch
+- Mangrove tunnels and cuts
+- Docks
+- Channel markers
+- Oyster bars
 
-Add these layers without changing the physics contract:
+Gaussian splatting or photogrammetry supplies the close-range look that charts and aerials cannot: glare, roots, pilings, and the view from a poling-platform camera.
 
-1. **Water** — keep the animated plane; tint toward Saint Lawrence green-blue. Optional flow streaks aligned with `environment.current_to_deg`.
-2. **Shoals** — pale shallows near island edges so the flats hull’s draft reads clearly.
-3. **Islands** — low granite domes with a few pine silhouettes. Keep collision out of the 2D physics unless a later change adds shoreline constraints.
-4. **Channel furniture** — red/green markers, a crib dock, and a couple of mooring balls. These are Stage 1 vision classes (markers, docks/pilings) and should be recognizable from the poling-platform cameras.
-5. **Light** — late-morning sun, light haze. Night mode, if added, uses dim ambient plus 850 nm-style IR camera previews; no white spotlight wash.
-6. **Scale** — 1 scene unit = 1 meter. A 50–80 m water tile is enough for Helm practice; island meshes can sit outside the physics origin.
+### 3. Dual-use vision dataset
 
-## Boat model requirements
+Reuse those same recorded frames to train or fine-tune the Jetson **YOLO / TensorRT** marine vision model on real local conditions:
 
-The mesh must stay recognizable as this boat:
+- Water glare
+- Mangroves
+- Crab-trap floats
+- Signs
+- Fish / surface activity
+- Dolphins
+- Alligators
+- Manatees
 
-- Flats hull, casting deck forward, center console
-- Poling platform aft
-- Minn Kota on the bow (wireless; no cable run to the console)
-- Power-Pole PRO-4120-1 on the **port** stern, off the engine bracket
-- Outboard on the centerline stern
+One capture pass feeds both the 3D local spots and the vision dataset. Keep the training set aligned with the architecture Stage 2 Florida inshore classes.
 
-Articulation already required by the Helm/sim UI:
+## Capture and privacy notes
 
-- Motor head yaw with steer left/right
-- Shaft stow/deploy from i-Pilot stow state
-- Prop spin while `prop_on`
-- Power-Pole angle from the daemon
+- Keep **raw personal captures**, camera credentials, and **Bluetooth MAC addresses** out of this public repo.
+- Store boat-specific settings only in gitignored `local-config/`.
+- Flight logs and training exports that leave the boat must be MAC-scrubbed.
+- Do not commit raw Bluetooth captures, personal GPS tracks, or unredacted dock/launch imagery.
+- Docs and examples use placeholders such as `AA:BB:CC:DD:EE:FF`.
 
-## Cameras in the 3D world
+## Relationship to the current sim
 
-The Config roles map onto the real boat and should stay consistent in the sim:
-
-| Role | Mount | Purpose |
-|------|--------|---------|
-| `port-environment` | Poling platform, port | Power-Pole ROI / angle calibration |
-| `bow` | Forward | Long-range / RLC-820A class view |
-| `stern` | Aft | Engine and Power-Pole context |
-| `poling-platform` | Platform underside / Duo pair | 360° near-field |
-
-Synthetic previews are enough for Mac calibration. Live RTSP stays on the boat profile.
-
-## Performance
-
-- Mac `sim`: prioritize a readable boat and water at 60 fps in the browser.
-- Jetson boat profile: the 3D inspector is optional; Helm gauges and cameras matter more.
-- Avoid heavy glTF island scans in the first dressing pass. Low-poly meshes and instanced pines are enough.
-
-## Replay
-
-MAC-scrubbed JSONL flight logs should be replayable in this scene: pose, heading, COG, Power-Pole angle, and motor state. Do not write raw Bluetooth captures or personal MACs into replay fixtures.
-
-## Out of scope for the first dressing pass
-
-- Photogrammetry of a specific private dock
-- Live NMEA 2000 island charts inside Three.js
-- Motor or Power-Pole actuation from the 3D view (Helm and the daemon safety gate remain the control path)
+The shipping `sim` profile already provides animated water, the ActionCraft mesh, heading/COG vectors, Spot-Lock, and the port-stern Power-Pole. The Banana River Thousand Islands world is a later dressing and data project on top of that scene, not a blocker for Helm, Signal K, or passive-boot safety.
