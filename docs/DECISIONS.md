@@ -6,6 +6,15 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
+## 2026-12-22 — Jetson Orin Nano boat deploy, starboard-stern dry box, and home/dock updates
+
+- **Compute:** On-boat compute is the **Jetson Orin Nano 8GB Developer Kit (P3766)**, chosen over a Raspberry Pi because the boat needs multi-camera **NVDEC** decode, **TensorRT YOLO** detection, and **local offline voice** commands. macOS stays the development and test machine.
+- **Starboard stern mounting:** Active electronics live in an **RF-transparent IP67 ABS/polycarbonate dry box** mounted **high on the starboard bulkhead**, near the stern batteries and fuse block. That keeps the 12V run short and leaves a clear Bluetooth path to the bow i-Pilot. Cable entry is **bottom-entry IP68 glands with drip loops**. The box is gasketed against lead-acid off-gassing. This supersedes the 2026-12-21 center-console enclosure location.
+- **Single 12V fused power feed:** One dedicated **5–10 A fused switch** off the starboard house feed enters the box and splits to a **12V→19V DC-DC converter** for the Jetson (~15–25 W) and a **12V-input 48V industrial PoE switch** for the two back-to-back Reolink Duo PoE cameras (~6–10 W each, white LEDs off / IR-only). Budget is about **2.5–3.5 A at 12V**. Each camera gets a single Cat6 up the poling platform.
+- **Jetson + CAN HAT mounting and NMEA 2000 drop:** Mount the Jetson and CAN HAT on **standoffs on the IP67 box inner mounting plate**. Skip tight snap-on inner cases that block GPIO HAT clearance. One extra bottom gland / **M12 bulkhead** brings in the NMEA 2000 drop from the **Simrad GO X SE 9** backbone, wired **`CAN_H`, `CAN_L`, and `GND` only**. Leave NMEA 2000 12V **`NET-S` disconnected**. The bench RS485 CAN HAT (`MCP2515` + `SIT65HVD230DR`) is **non-isolated**; an isolated CAN transceiver is the recommended marine upgrade path.
+- **Deployment and update policy:** Git + Docker Compose **`--profile boat`**, with `restart: unless-stopped` so the stack returns when the starboard 12V switch comes on. Updates are **manual at home or the dock** (`scripts/update-boat.sh`) over SSH or VS Code Remote-SSH. There is **no automatic update on the water**. Boat secrets stay in gitignored `local-config/`. One-command rollback is `scripts/rollback-boat.sh`. First-time setup is `scripts/deploy-jetson.sh`. Workflow: [`jetson-deployment.md`](jetson-deployment.md). Optional future speed-up: prebuilt ARM64 images on GHCR. Not implemented yet.
+- **Unchanged:** Daemon still boots passive. Physical i-Pilot remote and kill switch remain the primary stop. No personal Bluetooth MAC addresses or credentials in the public repo.
+
 ## 2026-12-21 — Movable and hidable 3D Sim Drive / Power-Pole panels
 
 - **Why:** On iPad Pro portrait (`1032×1376`) the floating `POWER-POLE` and `TROLLING MOTOR (I-PILOT)` docks can cover the boat. Charles needs to shove them aside or hide them without leaving the 3D Sim.
@@ -81,12 +90,9 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ## 2026-12-21 — Poling-platform PoE wiring and packaging
 
-- All active electronics live in a compact dry enclosure at the **center console**:
-  - **Jetson Orin Nano 8GB (P3766)**.
-  - A **12V-to-48V PoE switch / injector** fed from the fused 12V house battery.
-  - An **isolated CAN interface** to the **Simrad GO XSE 9** NMEA 2000 backbone.
-- Outdoor Cat6 runs aft from the console to the poling platform and down a single platform leg to the cameras. The platform carries cameras and passive cabling only.
-- The full layout, power budget, and Mermaid diagram are in [`README.md` → Hardware Wiring & Packaging](../README.md#hardware-wiring--packaging).
+- **Superseded 2026-12-22** for enclosure location, power feed, and CAN isolation status. See [2026-12-22 — Jetson Orin Nano boat deploy, starboard-stern dry box, and home/dock updates](#2026-12-22--jetson-orin-nano-boat-deploy-starboard-stern-dry-box-and-homedock-updates). The poling platform still carries cameras and passive Cat6 only.
+- Original 2026-12-21 note: all active electronics lived in a compact dry enclosure at the **center console** (Jetson Orin Nano 8GB P3766, 12V-to-48V PoE, isolated CAN to the Simrad GO XSE 9). Outdoor Cat6 ran aft from the console to the poling platform.
+- Current layout, power budget, and Mermaid diagram are in [`README.md` → Hardware Wiring & Packaging](../README.md#hardware-wiring--packaging).
 
 ## 2026-12-21 — Standing repo rules (recorded)
 
