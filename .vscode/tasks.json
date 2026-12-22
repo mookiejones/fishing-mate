@@ -127,6 +127,85 @@
       "options": { "cwd": "${workspaceFolder}" },
       "isBackground": true,
       "problemMatcher": []
+    },
+    {
+      "label": "jetson: deploy --help",
+      "type": "shell",
+      "command": "bash scripts/deploy-jetson.sh --help",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "jetson: deploy --dry-run",
+      "type": "shell",
+      "command": "bash scripts/deploy-jetson.sh --dry-run",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "jetson: deploy",
+      "type": "shell",
+      "command": "bash scripts/deploy-jetson.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "jetson: update --help",
+      "type": "shell",
+      "command": "bash scripts/update-boat.sh --help",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "jetson: update --dry-run",
+      "type": "shell",
+      "command": "bash scripts/update-boat.sh --dry-run",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "jetson: update",
+      "type": "shell",
+      "command": "bash scripts/update-boat.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "jetson: rollback --help",
+      "type": "shell",
+      "command": "bash scripts/rollback-boat.sh --help",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "jetson: rollback --dry-run",
+      "type": "shell",
+      "command": "bash scripts/rollback-boat.sh --dry-run",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "jetson: rollback",
+      "type": "shell",
+      "command": "bash scripts/rollback-boat.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "docker: boat up",
+      "type": "shell",
+      "command": "docker compose --profile boat up --build",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "pytest: boat deploy scripts",
+      "type": "shell",
+      "command": "python3 -m pytest -q tests/test_boat_deploy_scripts.py",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "test",
+      "problemMatcher": []
     }
   ]
 }

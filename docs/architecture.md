@@ -44,11 +44,21 @@ The Helm UI may also read daemon `/api/state` for control-mode flags that are no
 A single [`docker-compose.yml`](../docker-compose.yml) defines:
 
 - **`sim`** — Mac development and debug: local Signal K (`signalk/signalk-server`), FastAPI daemon in mock/sim mode, and the web UI.
-- **`boat`** — Jetson Orin Nano skeleton: BlueZ RFCOMM to the i-Pilot, SocketCAN / NMEA 2000 into Signal K, GPU and PoE cameras. Host networking is used so Bluetooth, CAN, and the hotspot stay reachable.
+- **`boat`** — Jetson Orin Nano: BlueZ RFCOMM to the i-Pilot, SocketCAN / NMEA 2000 into Signal K, GPU and PoE cameras. Host networking is used so Bluetooth, CAN, and the hotspot stay reachable. Boat services use `restart: unless-stopped` so the stack returns when the starboard 12V switch powers the Jetson.
 
 ```bash
 docker compose --profile sim up --build
 ```
+
+On the Jetson, first-time setup, manual home/dock updates, and rollback are documented in [`jetson-deployment.md`](jetson-deployment.md):
+
+```bash
+scripts/deploy-jetson.sh
+scripts/update-boat.sh
+scripts/rollback-boat.sh
+```
+
+There is no automatic on-water update. `local-config/` stays gitignored and is never overwritten by those scripts.
 
 ## Daemon
 
@@ -172,4 +182,4 @@ Anything debuggable in this repository (services, daemons, scripts, web apps, te
 - [`.vscode/extensions.json`](../.vscode/extensions.json)
 - [`.vscode/settings.json`](../.vscode/settings.json)
 
-Launch targets include the mock daemon, pytest (suite and current file), i-Pilot CLI `--mock`, the Vite app with a browser debugger, a compound daemon+web session, and debugpy attach for Docker/remote.
+Launch targets include the mock daemon, pytest (suite and current file), i-Pilot CLI `--mock`, the Vite app with a browser debugger, a compound daemon+web session, debugpy attach for Docker/remote and Jetson Remote-SSH, and the Jetson deploy / update / rollback scripts (`--help` and `--dry-run`).

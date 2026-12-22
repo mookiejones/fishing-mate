@@ -2,7 +2,7 @@
 
 Fishing Mate is inshore boat-automation software for a **1994 ActionCraft 1890 Flatsmaster**. The first target is a **legacy Bluetooth Minn Kota i-Pilot** trolling motor (**iPilot16**, firmware **1.35**). Compute lives on a **Jetson Orin Nano 8GB Developer Kit (P3766)** on the boat; **macOS** is the local development and test machine.
 
-The motor speaks Bluetooth Classic Serial Port Profile (SPP). Protocol details live in [`docs/protocol.md`](docs/protocol.md). System architecture lives in [`docs/architecture.md`](docs/architecture.md). Dated design and hardware decisions live in [`docs/DECISIONS.md`](docs/DECISIONS.md). The optional future Thousand Islands / Banana River 3D roadmap lives in [`docs/3d-environment-thousand-islands.md`](docs/3d-environment-thousand-islands.md). The typed controller lives in `src/fishing_mate/ipilot/` and uses the Python 3.11+ standard library only. The FastAPI daemon, Signal K bridge, and Mac simulator live in `src/fishing_mate/daemon/`. The Helm / 3D sim / Config UI lives in `web/`.
+The motor speaks Bluetooth Classic Serial Port Profile (SPP). Protocol details live in [`docs/protocol.md`](docs/protocol.md). System architecture lives in [`docs/architecture.md`](docs/architecture.md). Dated design and hardware decisions live in [`docs/DECISIONS.md`](docs/DECISIONS.md). Jetson Orin Nano first-time setup, home/dock updates, and rollback live in [`docs/jetson-deployment.md`](docs/jetson-deployment.md). The optional future Thousand Islands / Banana River 3D roadmap lives in [`docs/3d-environment-thousand-islands.md`](docs/3d-environment-thousand-islands.md). The typed controller lives in `src/fishing_mate/ipilot/` and uses the Python 3.11+ standard library only. The FastAPI daemon, Signal K bridge, and Mac simulator live in `src/fishing_mate/daemon/`. The Helm / 3D sim / Config UI lives in `web/`.
 
 ## Hardware
 
@@ -20,23 +20,23 @@ Pair the motor before any live test. Keep the **physical i-Pilot remote and kill
 
 ## Hardware Wiring & Packaging
 
-Compact marine layout for the 1994 ActionCraft 1890 Flatsmaster. All active electronics live in a lunchbox-sized dry enclosure at the **center console**. The poling platform carries cameras and passive cabling only. The bow trolling motor stays wireless.
+Compact marine layout for the 1994 ActionCraft 1890 Flatsmaster. All active electronics live in an RF-transparent IP67 dry box mounted **high on the starboard bulkhead near the stern batteries and fuse block**. The poling platform carries cameras and passive cabling only. The bow trolling motor stays wireless. First-time Jetson bring-up is in [`docs/jetson-deployment.md`](docs/jetson-deployment.md).
 
 ```mermaid
 flowchart TB
   subgraph platform ["Poling platform underside — cameras only, no active electronics"]
-    DUO["Back-to-back 180° Reolink Duo 2V/3V domes<br/>360° coverage"]
+    DUO["Back-to-back 180° Reolink Duo PoE domes<br/>360° coverage; white LEDs off / IR-only"]
     FWD["Optional forward Reolink RLC-820A<br/>long-range; white spotlights off"]
     SEAL["Unused 12V / reset pigtails:<br/>adhesive marine heat-shrink"]
   end
 
-  CAT6["One outdoor Cat6 per camera<br/>down a single platform leg<br/>dielectric grease + waterproof RJ45 glands<br/>or slim IP67 junction box flush under the deck"]
+  CAT6["One outdoor Cat6 per camera<br/>up a single platform leg<br/>dielectric grease + waterproof RJ45 glands<br/>or slim IP67 junction box flush under the deck"]
 
-  subgraph console ["Center console — compact dry enclosure, ~lunchbox-sized"]
-    BATT["Fused 12V house battery feed<br/>no inverter"]
-    POE["Compact 12V-input 4-port industrial PoE switch<br/>boosts 12V boat power to 48V 802.3af"]
-    DCDC["Regulated 12V-to-19V or regulated 12V DC-DC<br/>holds Jetson up through outboard cranking"]
-    JETSON["Jetson Orin Nano 8GB P3766<br/>Fishing Mate + Signal K"]
+  subgraph stern ["Starboard stern — RF-transparent IP67 ABS/polycarbonate dry box"]
+    SW["Dedicated 5–10A fused switch<br/>starboard house 12V feed"]
+    POE["12V-input 48V industrial PoE switch<br/>cameras ~6–10 W each"]
+    DCDC["12V-to-19V DC-DC converter<br/>Jetson ~15–25 W"]
+    JETSON["Jetson Orin Nano 8GB P3766 + CAN HAT<br/>standoffs on the inner mounting plate"]
   end
 
   SIMRAD["Simrad GO XSE 9<br/>NMEA 2000 backbone"]
@@ -46,35 +46,37 @@ flowchart TB
   FWD --> CAT6
   SEAL -.-> DUO
   CAT6 --> POE
-  BATT --> POE
-  BATT --> DCDC
+  SW --> POE
+  SW --> DCDC
   DCDC --> JETSON
   POE -->|"1 Ethernet uplink"| JETSON
-  JETSON -->|"2-wire CAN_H / CAN_L<br/>no 120Ω terminator, no 12V bus wire"| SIMRAD
+  JETSON -->|"CAN_H / CAN_L / GND only<br/>NET-S 12V left disconnected"| SIMRAD
   JETSON -.->|"wireless SPP"| MOTOR
 ```
 
 ### Poling platform (underside)
 
-- Mount up to **2–3 IP67 PoE cameras**: back-to-back 180° Reolink Duo 2V/3V domes for 360° coverage, plus an optional forward Reolink RLC-820A for long-range.
+- Mount the two back-to-back 180° Reolink Duo PoE domes for 360° coverage. An optional forward Reolink RLC-820A remains a long-range candidate.
 - Disable white spotlights. At night use **stealth 850 nm IR only** so the operator’s night vision is preserved.
-- Run **one outdoor Cat6 cable per camera** down a single poling-platform leg. Keep active electronics off the platform.
+- Run **one outdoor Cat6 cable per camera** up a single poling-platform leg to the starboard dry box. Keep active electronics off the platform.
 - Seal unused 12V and reset pigtails with adhesive marine heat-shrink.
 - Use dielectric grease plus waterproof RJ45 glands, or a slim IP67 junction box mounted flush under the deck.
 
-### Center console (compact dry enclosure)
+### Starboard stern dry box
 
-- **Fused 12V house battery feed.** No inverter.
-- **Compact 12V-input 4-port industrial PoE switch** that boosts 12V boat power directly to 48V 802.3af PoE for the cameras, plus one Ethernet uplink to the Jetson.
-- **Regulated 12V-to-19V (or regulated 12V) DC-DC converter** for the Jetson Orin Nano 8GB so outboard cranking does not brown-out reboot the computer.
-- **Jetson Orin Nano 8GB** runs Fishing Mate and Signal K:
-  - 1 Ethernet cable to the PoE switch
-  - 2-wire `CAN_H` / `CAN_L` to the NMEA 2000 backbone / Simrad GO XSE 9 — no 120-ohm terminator and no 12V bus wire on that drop
-  - Wireless Bluetooth Classic SPP to the bow Minn Kota Riptide i-Pilot — no wires to the bow
+- **RF-transparent IP67 ABS/polycarbonate enclosure**, mounted high on the starboard bulkhead near the stern batteries and fuse block. Short 12V run; clear Bluetooth path to the bow i-Pilot.
+- **Bottom-entry IP68 glands with drip loops.** Gasket the box against lead-acid off-gassing.
+- **One dedicated 5–10 A fused switch** off the starboard house feed. No inverter. Inside the box the feed splits to:
+  - **12V→19V DC-DC converter** for the Jetson Orin Nano (~15–25 W), sized to ride through outboard cranking.
+  - **12V-input 48V industrial PoE switch** for the two Duo cameras (~6–10 W each), plus one Ethernet uplink to the Jetson.
+- **Jetson Orin Nano 8GB + CAN HAT** mount on standoffs on the box inner mounting plate. Skip tight snap-on inner cases that block GPIO HAT clearance.
+- One extra bottom gland / **M12 bulkhead** brings in the NMEA 2000 drop from the Simrad GO X SE 9 backbone: **`CAN_H`, `CAN_L`, and `GND` only**. Leave NMEA 2000 12V **`NET-S` disconnected**. No 120-ohm terminator on that drop (the backbone already has terminators).
+- Wireless Bluetooth Classic SPP to the bow Minn Kota Riptide i-Pilot — no wires to the bow.
+- The bench RS485 CAN HAT (`MCP2515` + `SIT65HVD230DR`) is **non-isolated**. An isolated CAN transceiver is the recommended marine upgrade path.
 
 ### Power budget
 
-About **30–40 W** total (**~2.5–3.3 A at 12V**) for 2–3 cameras + Jetson + PoE switch.
+About **2.5–3.5 A at 12V** for the Jetson, PoE switch, and two Duo cameras (white LEDs off).
 
 Never store a personal Bluetooth MAC address in this repository. Pair the motor locally and keep the address in gitignored `local-config/` only.
 
@@ -88,8 +90,13 @@ Never store a personal Bluetooth MAC address in this repository. Pair the motor 
 ├── docs/
 │   ├── protocol.md
 │   ├── architecture.md
+│   ├── jetson-deployment.md
 │   └── 3d-environment-thousand-islands.md
-├── scripts/ipilot_status_test.py
+├── scripts/
+│   ├── ipilot_status_test.py
+│   ├── deploy-jetson.sh
+│   ├── update-boat.sh
+│   └── rollback-boat.sh
 ├── src/fishing_mate/
 │   ├── ipilot/                    # Protocol, transports, controller, CLI
 │   └── daemon/                    # FastAPI, safety gate, sim physics, Signal K
@@ -131,6 +138,24 @@ docker compose --profile sim up --build
 
 Unconfigured daemon mode is `--mock`. Boat-specific settings belong in gitignored `local-config/config.yaml` (see [`config.example.yaml`](config.example.yaml)).
 
+## Quickstart: Jetson boat profile
+
+On the Jetson, at home on Wi-Fi or Ethernet (never as an on-water auto-update):
+
+```bash
+scripts/deploy-jetson.sh --dry-run
+scripts/deploy-jetson.sh
+```
+
+Later home/dock updates and rollback:
+
+```bash
+scripts/update-boat.sh
+scripts/rollback-boat.sh
+```
+
+Full JetPack, Docker, CAN, `local-config/`, Remote-SSH, and health-check notes: [`docs/jetson-deployment.md`](docs/jetson-deployment.md). Boat Compose services use `restart: unless-stopped` so the stack returns when the starboard 12V switch comes on.
+
 ## VS Code debugging
 
 Open the repo in VS Code and use **Run and Debug**. Tracked configs cover:
@@ -140,7 +165,8 @@ Open the repo in VS Code and use **Run and Debug**. Tracked configs cover:
 - `fishing_mate.ipilot --mock`
 - `web/` Vite dev server + Chrome debugger
 - Compound daemon + frontend session
-- debugpy attach for Docker/remote (`localhost:5678`)
+- debugpy attach for Docker/remote and Jetson Remote-SSH (`localhost:5678`)
+- Jetson deploy / update / rollback scripts (`--help`, `--dry-run`, and live tasks)
 
 Anything debuggable in this repository must stay represented in `.vscode/launch.json` and `.vscode/tasks.json`.
 

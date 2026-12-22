@@ -5,6 +5,7 @@
     "ms-python.vscode-pylance",
     "dbaeumer.vscode-eslint",
     "ms-vscode.js-debug",
-    "bradlc.vscode-tailwindcss"
+    "bradlc.vscode-tailwindcss",
+    "ms-vscode-remote.remote-ssh"
   ]
 }

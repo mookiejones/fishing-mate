@@ -86,6 +86,8 @@ Design decisions, hardware choices, and requirements established in voice calls 
 - `docs/architecture.md` — system architecture
 - `docs/3d-environment-thousand-islands.md` — optional future Thousand Islands / Banana River 3D roadmap
 - `scripts/ipilot_status_test.py` — read-only SPP status test
+- `scripts/deploy-jetson.sh` / `update-boat.sh` / `rollback-boat.sh` — Jetson boat-profile deploy, manual home/dock update, and rollback (`--help`, `--dry-run`)
+- `docs/jetson-deployment.md` — Jetson Orin Nano first-time setup, update, and rollback
 - `src/fishing_mate/ipilot/` — typed SPP protocol, transports, controller, and CLI
 - `src/fishing_mate/daemon/` — FastAPI daemon, sim physics, Signal K bridge
 - `web/` — React/Three.js Helm, 3D Sim & Inspector, Config
