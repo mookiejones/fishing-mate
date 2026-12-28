@@ -117,7 +117,7 @@ export default function SimInspector() {
                 {state.boat.depth_m.toFixed(1)} <small>m</small>
               </dd>
             </div>
-            <div>
+            <div className={state.connected ? "" : "not-live"}>
               <dt>PROP</dt>
               <dd>{state.motor.prop_on ? state.motor.speed.toFixed(1) : "OFF"}</dd>
             </div>
