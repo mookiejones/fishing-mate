@@ -838,7 +838,7 @@ input[type="range"]::-moz-range-thumb {
 .config-page { max-width: 1400px; margin: 0 auto; padding: 12px 12px max(20px, env(safe-area-inset-bottom)); display: grid; gap: var(--gap); }
 .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: var(--gap); align-items: start; }
 .config-column { display: grid; gap: var(--gap); min-width: 0; }
-.board-head a { font-size: var(--t-cap); font-weight: 800; }
+.board-head a { margin-block: -16px; padding-block: 16px; font-size: var(--t-cap); font-weight: 800; }
 .camera-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin: 0 4px 14px; }
 .camera-row strong { grid-column: 1 / -1; }
 .save-btn { width: 100%; }
