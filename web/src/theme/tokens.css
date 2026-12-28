@@ -1,0 +1,148 @@
+/*
+ * Design tokens. Rationale and usage rules: docs/ui-design.md.
+ *
+ * Names describe meaning, not color, so night can replace hue with shape and
+ * fill. tests/theme-tokens.test.ts parses this file: day pairs must stay
+ * readable in glare, and night must never light a green or blue subpixel.
+ */
+
+:root {
+  --font: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --font-log: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type, named by job. At 65 cm on an iPad, 22px capitals are about 16 arcmin tall. */
+  --t-hero: clamp(50px, 12cqw, 84px); /* heading and speed over ground */
+  --t-figure: 44px;
+  --t-sign: 30px;
+  --t-label: 22px;
+  --t-name: 20px;
+  --t-text: 17px;
+  --t-cap: 15px;
+  --t-min: 14px;
+
+  /* Touch. Minimums, not targets: iPad layouts exceed the first and third. */
+  --touch-primary: 64px;
+  --touch-secondary: 48px;
+  --touch-steer: 96px;
+  --touch-gap: 12px;
+  --touch-thumb: 36px;
+
+  --gap: 14px; /* between boards */
+  --pad: 10px; /* inside a board */
+  --radius: 10px;
+  --rule: 3px;
+
+  --masthead-h: 64px;
+  --alert-h: 84px;
+}
+
+/* Steer pads narrow with the screen, so their lettering does too. */
+@media (max-width: 899px) {
+  :root { --t-sign: 27px; }
+}
+@media (max-width: 799px) {
+  :root { --t-sign: 25px; }
+}
+
+/* Day: chart paper in full sun. */
+:root,
+:root[data-theme="day"] {
+  color-scheme: light;
+
+  --paper: #ffffff;
+  --water: #cfeaf2;
+  --shoal: #f7edcf;
+  --bottom: #cfae62;
+  --ink: #07110e;
+  --ink-2: #33413c;
+  --hair: #b9c4bf;
+
+  --board-line: #07110e;
+
+  --plate: #07110e;
+  --plate-ink: #ffffff;
+  --plate-line: #ffffff;
+
+  --off-ink: #4d5a55;
+  --off-line: #6d7a75;
+
+  --on: #008542;
+  --on-ink: #ffffff;
+
+  --caution: #ff6a00;
+  --caution-ink: #07110e;
+
+  --stop: #c4121f;
+  --stop-ink: #ffffff;
+
+  --course: #a80f68;
+  --course-ink: #ffffff;
+
+  --gel: none;
+}
+
+/* Night: red only. One ink, so state is carried by fill, outline, and shape. */
+:root[data-theme="night"] {
+  color-scheme: dark;
+
+  --paper: #000000;
+  --water: #170000;
+  --shoal: #000000;
+  --bottom: #360000;
+  --ink: #ff0000;
+  --ink-2: #ec0000;
+  --hair: #5a0000;
+
+  --board-line: #6a0000;
+
+  --plate: #360000;
+  --plate-ink: #ff0000;
+  --plate-line: #ff0000;
+
+  --off-ink: #bc0000;
+  --off-line: #8a0000;
+
+  --on: #ff0000;
+  --on-ink: #000000;
+
+  --caution: #000000;
+  --caution-ink: #ff0000;
+
+  --stop: #ff0000;
+  --stop-ink: #000000;
+
+  --course: #ff0000;
+  --course-ink: #000000;
+
+  --gel: #a00000;
+}
+
+/*
+ * sRGB red on a P3 iPad still drives the green and blue subpixels slightly.
+ * P3 primary red lights the red subpixel alone.
+ */
+@media (color-gamut: p3) {
+  :root[data-theme="night"] {
+    --water: color(display-p3 0.09 0 0);
+    --bottom: color(display-p3 0.21 0 0);
+    --ink: color(display-p3 1 0 0);
+    --ink-2: color(display-p3 0.93 0 0);
+    --hair: color(display-p3 0.35 0 0);
+    --board-line: color(display-p3 0.42 0 0);
+    --plate: color(display-p3 0.21 0 0);
+    --plate-ink: color(display-p3 1 0 0);
+    --plate-line: color(display-p3 1 0 0);
+    --off-ink: color(display-p3 0.74 0 0);
+    --off-line: color(display-p3 0.54 0 0);
+    --on: color(display-p3 1 0 0);
+    --caution-ink: color(display-p3 1 0 0);
+    --stop: color(display-p3 1 0 0);
+    --course: color(display-p3 1 0 0);
+    --gel: color(display-p3 0.63 0 0);
+  }
+}
+
+/* Until main.tsx has picked a theme, never flash white at a dark helm. */
+html:not([data-theme]) {
+  background: #000000;
+}
