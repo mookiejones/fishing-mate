@@ -20,6 +20,7 @@ from fishing_mate.ipilot.protocol import (
     MotorStatus,
     Op,
     ProtocolError,
+    SteerDirection,
     VersionInfo,
     build_command_frame,
     compute_handshake_response,
@@ -124,6 +125,8 @@ class IPilotController:
         self._hsb_hold_poll_until = 0.0
         self._last_error: str | None = None
         self._in_flight = False
+        self._control_in_flight = False
+        self._reconnecting = False
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -194,6 +197,41 @@ class IPilotController:
     def steer_held(self) -> bool:
         with self._lock:
             return self._steer_held
+
+    def activity_snapshot(self) -> dict[str, bool | int | str]:
+        """Read-only view used by the LiTime poller. Never blocks motor I/O.
+
+        Regular 0.5 s status polls are *not* busy: the battery reader only
+        yields while steering, a control command is queued or in flight, or
+        the link is reconnecting.
+        """
+        with self._lock:
+            held = self._steer_held
+            queued = bool(self._queue)
+            control_in_flight = self._control_in_flight
+            reconnecting = self._reconnecting
+            status = self._status
+        steering = int(status.steering) if status is not None else 0
+        motor_steering = steering != int(SteerDirection.NONE)
+        reasons: list[str] = []
+        if held:
+            reasons.append("steer-held")
+        if queued or control_in_flight:
+            reasons.append("control-traffic")
+        if reconnecting:
+            reasons.append("reconnecting")
+        if motor_steering:
+            reasons.append("motor-steering")
+        busy = bool(reasons)
+        return {
+            "connected": self.connected,
+            "steer_held": held,
+            "steering": steering,
+            "control_busy": busy,
+            "reconnecting": reconnecting,
+            "defer_battery_read": busy,
+            "reason": ",".join(reasons) if reasons else "idle",
+        }
 
     def latest_status(self) -> MotorStatus | None:
         with self._lock:
@@ -509,6 +547,10 @@ class IPilotController:
         seq = self._take_seq()
         frame = build_command_frame(seq, op, cmd)
         self._in_flight = True
+        control = op == Op.CONTROL and cmd != Cmd.STATUS_POLL
+        if control:
+            with self._lock:
+                self._control_in_flight = True
         try:
             transport.send(frame)
             frames = self._read_message()
@@ -516,6 +558,9 @@ class IPilotController:
             return frames
         finally:
             self._in_flight = False
+            if control:
+                with self._lock:
+                    self._control_in_flight = False
 
     def _read_message(self) -> list[Frame]:
         transport = self._require_transport()
@@ -571,11 +616,15 @@ class IPilotController:
             raise TimeoutError(f"link watchdog: {age:.3f}s without a successful poll")
 
     def _reconnect_after_loss(self, reason: str) -> None:
+        with self._lock:
+            self._reconnecting = True
         self._notify_connection(False, reason)
         self._shutdown_link(send_release=True, reason=reason)
         while not self._stop.is_set():
             time.sleep(self.config.reconnect_wait_s)
             if self._stop.is_set():
+                with self._lock:
+                    self._reconnecting = False
                 return
             try:
                 with self._lock:
@@ -584,10 +633,14 @@ class IPilotController:
                     self._steer_direction = 0
                 self._open_and_handshake()
                 self._poll_once()
+                with self._lock:
+                    self._reconnecting = False
                 return
             except Exception as exc:
                 self._set_error(str(exc))
                 self._shutdown_link(send_release=False, reason=str(exc))
+        with self._lock:
+            self._reconnecting = False
 
     def _release_steer_best_effort(self) -> None:
         with self._lock:

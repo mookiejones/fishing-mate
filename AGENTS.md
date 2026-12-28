@@ -89,6 +89,7 @@ Design decisions, hardware choices, and requirements established in voice calls 
 - `scripts/deploy-jetson.sh` / `update-boat.sh` / `rollback-boat.sh` — Jetson boat-profile deploy, manual home/dock update, and rollback (`--help`, `--dry-run`)
 - `docs/jetson-deployment.md` — Jetson Orin Nano first-time setup, update, and rollback
 - `src/fishing_mate/ipilot/` — typed SPP protocol, transports, controller, and CLI
+- `src/fishing_mate/litime/` — read-only LiTime BLE battery monitor, CLI, and Signal K publisher
 - `src/fishing_mate/daemon/` — FastAPI daemon, sim physics, Signal K bridge
 - `web/` — React/Three.js Helm, 3D Sim & Inspector, Config
 - `web/src/sim/` — in-browser simulator engine used by GitHub Pages and offline fallback

@@ -17,6 +17,8 @@ A single [`docker-compose.yml`](../docker-compose.yml) defines two profiles:
 
 The `boat` services (`daemon-boat`, `signalk-boat`, `web-boat`) use host networking and **`restart: unless-stopped`**. When Charles flips the starboard 12V switch, Docker starts the last stack again. That restart is **not** an update: images and git stay where the last home/dock deploy left them.
 
+The read-only LiTime bow-battery monitor runs as host systemd unit `fishing-mate-litime.service` (not inside the i-Pilot daemon). Deploy/update/rollback install or restart that unit. It uses the onboard Bluetooth adapter `hci0` unless `local-config/config.yaml` sets `litime.adapter`.
+
 Boat-specific settings stay in gitignored `local-config/` (typically `local-config/config.yaml`, copied from [`config.example.yaml`](../config.example.yaml)). Rollback SHAs are stored in gitignored `local-config/boat-rollback-state`.
 
 Helper scripts (all support `--help` and `--dry-run`):
@@ -97,6 +99,7 @@ Edit `local-config/config.yaml` on the Jetson only:
 - Keep `mode: mock` until read-only i-Pilot telemetry is proven.
 - Put the paired motor address in `mac:` locally. Docs use `AA:BB:CC:DD:EE:FF`.
 - Point camera URLs at the Reolink RTSP streams. Do not commit passwords.
+- For the bow LiTime battery, set `litime.mode: live` and `litime.name` (expected `L-36050BNN100-B02817`) or `litime.address` after a local scan. Leave `litime.adapter: hci0` unless an optional USB Bluetooth dongle is installed.
 
 `local-config/` is gitignored. `git pull` during updates does not replace it.
 
@@ -113,7 +116,8 @@ The live script:
 2. Creates `local-config/` from `config.example.yaml` only when missing.
 3. Records the current commit as last-known-good in `local-config/boat-rollback-state`.
 4. Runs `docker compose --profile boat up -d --build`.
-5. Waits for daemon `/api/health`, the Helm UI on port 80, and Signal K on port 3000.
+5. Creates a host `.venv`, installs `fishing-mate[daemon,ble]`, and installs/enables `fishing-mate-litime.service` when `systemctl` and sudo are available.
+6. Waits for daemon `/api/health`, the Helm UI on port 80, and Signal K on port 3000.
 
 From a Mac on the same network:
 
@@ -149,6 +153,7 @@ scripts/update-boat.sh
 - Saves the current commit SHA to `local-config/boat-rollback-state`.
 - `git fetch origin main`, checks out `main`, and `git pull --ff-only origin main`.
 - Rebuilds and restarts `--profile boat`.
+- Reinstalls and restarts `fishing-mate-litime.service`.
 - Verifies daemon, web, and Signal K health.
 - Preserves every existing `local-config/` file.
 
@@ -184,6 +189,7 @@ The starboard 12V fused switch feeds the dry box. When it turns on:
 1. The Jetson boots.
 2. Docker starts.
 3. Compose brings back `daemon-boat`, `signalk-boat`, and `web-boat` because they use `restart: unless-stopped`.
+4. systemd starts `fishing-mate-litime.service` if it was enabled at the last home/dock deploy.
 
 No git pull runs at power-on. No motor command is sent at boot.
 
@@ -192,6 +198,21 @@ No git pull runs at power-on. No motor command is sent at boot.
 Today the Jetson builds images locally (`docker compose --profile boat up -d --build`). That is reliable and needs no registry credentials on the boat.
 
 A later improvement is to publish **linux/arm64** images to GitHub Container Registry (`ghcr.io/mookiejones/fishing-mate-…`) from CI, then have `update-boat.sh` pull those tags instead of compiling on the Orin Nano. That would shorten dockside updates. It is **not** implemented yet: no GHCR workflow, no boat-side registry login, and no change to the manual home/dock update rule.
+
+## LiTime bow battery live test (read-only)
+
+Disconnect the phone LiTime app first. The BMS accepts one BLE central at a time. This path never sends motor commands and never writes battery MOSFET/shutdown/password frames.
+
+```bash
+cd ~/fishing-mate
+.venv/bin/python -m fishing_mate.litime scan --live --show-address
+# copy the advertised name (expected L-36050BNN100-B02817) into local-config/config.yaml
+# set litime.mode: live
+.venv/bin/python -m fishing_mate.litime read --live
+sudo systemctl status fishing-mate-litime.service
+```
+
+`--show-address` prints the BLE address on the Jetson terminal only. Do not paste it into the repo. Full checklist: [`litime-battery-ble.md`](litime-battery-ble.md#8-live-test-checklist-charless-battery).
 
 ## Related docs
 

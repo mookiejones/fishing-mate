@@ -105,6 +105,20 @@ def default_config_dict() -> dict[str, Any]:
         "interlock": {
             "soft_lock_override": False,
         },
+        "litime": {
+            "enabled": True,
+            "mode": "mock",
+            "name": "L-36050BNN100-B02817",
+            "address": None,
+            "adapter": "hci0",
+            "poll_interval_s": 90,
+            "stale_after_misses": 2,
+            "defer_s": 5,
+            "activity_url": "http://127.0.0.1:8000/api/ipilot/activity",
+            "nominal_voltage_v": 38.4,
+            "connect_timeout_s": 8.0,
+            "response_timeout_s": 2.0,
+        },
     }
 
 

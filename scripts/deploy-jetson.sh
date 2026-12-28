@@ -21,6 +21,9 @@ commit as last-known-good, and brings up:
 
   docker compose --profile boat up -d --build
 
+Also installs the read-only LiTime battery monitor systemd unit
+(fishing-mate-litime.service) when the template is present.
+
 Boat Compose services use restart: unless-stopped so the stack returns when
 the starboard 12V switch is turned on.
 
@@ -71,6 +74,7 @@ boat_log "current commit: $sha ($(boat_short_sha))"
 boat_write_state "$DRY_RUN" "$sha" "$sha" "deploy-jetson"
 
 boat_compose_up "$DRY_RUN"
+boat_install_litime_unit "$DRY_RUN"
 boat_verify_health "$DRY_RUN"
 
 if [[ "$DRY_RUN" == "1" ]]; then

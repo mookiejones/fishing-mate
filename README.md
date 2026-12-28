@@ -2,7 +2,7 @@
 
 Fishing Mate is inshore boat-automation software for a **1994 ActionCraft 1890 Flatsmaster**. The first target is a **legacy Bluetooth Minn Kota i-Pilot** trolling motor (**iPilot16**, firmware **1.35**). Compute lives on a **Jetson Orin Nano 8GB Developer Kit (P3766)** on the boat; **macOS** is the local development and test machine.
 
-The motor speaks Bluetooth Classic Serial Port Profile (SPP). Protocol details live in [`docs/protocol.md`](docs/protocol.md). System architecture lives in [`docs/architecture.md`](docs/architecture.md). Dated design and hardware decisions live in [`docs/DECISIONS.md`](docs/DECISIONS.md). Jetson Orin Nano first-time setup, home/dock updates, and rollback live in [`docs/jetson-deployment.md`](docs/jetson-deployment.md). The optional future Thousand Islands / Banana River 3D roadmap lives in [`docs/3d-environment-thousand-islands.md`](docs/3d-environment-thousand-islands.md). The typed controller lives in `src/fishing_mate/ipilot/` and uses the Python 3.11+ standard library only. The FastAPI daemon, Signal K bridge, and Mac simulator live in `src/fishing_mate/daemon/`. The Helm / 3D sim / Config UI lives in `web/`.
+The motor speaks Bluetooth Classic Serial Port Profile (SPP). Protocol details live in [`docs/protocol.md`](docs/protocol.md). System architecture lives in [`docs/architecture.md`](docs/architecture.md). Dated design and hardware decisions live in [`docs/DECISIONS.md`](docs/DECISIONS.md). Jetson Orin Nano first-time setup, home/dock updates, and rollback live in [`docs/jetson-deployment.md`](docs/jetson-deployment.md). The optional future Thousand Islands / Banana River 3D roadmap lives in [`docs/3d-environment-thousand-islands.md`](docs/3d-environment-thousand-islands.md). The typed controller lives in `src/fishing_mate/ipilot/` and uses the Python 3.11+ standard library only. The FastAPI daemon, Signal K bridge, and Mac simulator live in `src/fishing_mate/daemon/`. The read-only LiTime bow-battery BLE monitor lives in `src/fishing_mate/litime/` (protocol notes: [`docs/litime-battery-ble.md`](docs/litime-battery-ble.md)). The Helm / 3D sim / Config UI lives in `web/`.
 
 ## Hardware
 
@@ -100,6 +100,7 @@ Never store a personal Bluetooth MAC address in this repository. Pair the motor 
 │   └── rollback-boat.sh
 ├── src/fishing_mate/
 │   ├── ipilot/                    # Protocol, transports, controller, CLI
+│   ├── litime/                    # Read-only LiTime BLE battery monitor
 │   └── daemon/                    # FastAPI, safety gate, sim physics, Signal K
 ├── web/                           # React + Three.js Helm / Sim / Config
 ├── tests/
@@ -164,6 +165,7 @@ Open the repo in VS Code and use **Run and Debug**. Tracked configs cover:
 - FastAPI daemon in sim/mock mode
 - pytest suite and current test file
 - `fishing_mate.ipilot --mock`
+- `fishing_mate.litime` mock scan / read / serve
 - `web/` Vite dev server + Chrome debugger
 - Compound daemon + frontend session
 - debugpy attach for Docker/remote and Jetson Remote-SSH (`localhost:5678`)
@@ -186,6 +188,25 @@ python3 -m fishing_mate.ipilot --device /dev/cu.iPilot-SerialPort --read-only
 python3 -m fishing_mate.ipilot --mac AA:BB:CC:DD:EE:FF --read-only
 python3 scripts/ipilot_status_test.py --self-test
 ```
+
+## Quickstart: read-only LiTime battery
+
+Mock (no radio):
+
+```bash
+python3 -m fishing_mate.litime scan --mock
+python3 -m fishing_mate.litime read --mock
+```
+
+On the Jetson, after putting the battery BLE name or address in gitignored `local-config/config.yaml` (`litime.mode: live`):
+
+```bash
+python3 -m pip install -e ".[daemon,ble]"
+python3 -m fishing_mate.litime scan --live --show-address
+python3 -m fishing_mate.litime read --live
+```
+
+The reader sends only the allowlisted `0x13` status query (optional `0x16`/`0x43`/`0x10`/`0x41`). It never writes MOSFET, shutdown, heating, OTA, or password commands. Keep the phone LiTime app disconnected during a live read: the BMS accepts one BLE central at a time.
 
 ## Live control
 

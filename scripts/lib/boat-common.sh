@@ -12,6 +12,8 @@ BOAT_HEALTH_TIMEOUT_S="${BOAT_HEALTH_TIMEOUT_S:-90}"
 BOAT_DAEMON_HEALTH_URL="${BOAT_DAEMON_HEALTH_URL:-http://127.0.0.1:8000/api/health}"
 BOAT_WEB_HEALTH_URL="${BOAT_WEB_HEALTH_URL:-http://127.0.0.1/}"
 BOAT_SIGNALK_HEALTH_URL="${BOAT_SIGNALK_HEALTH_URL:-http://127.0.0.1:3000/}"
+BOAT_LITIME_UNIT_NAME="fishing-mate-litime.service"
+BOAT_LITIME_UNIT_TEMPLATE="systemd/fishing-mate-litime.service.in"
 
 boat_log() {
   printf '%s\n' "$*"
@@ -215,6 +217,99 @@ boat_compose_up() {
   fi
   boat_log "bringing up Docker Compose profile '$BOAT_PROFILE' (restart: unless-stopped)"
   boat_compose up -d --build
+}
+
+boat_litime_python() {
+  if [[ -x "$ROOT/.venv/bin/python" ]]; then
+    printf '%s\n' "$ROOT/.venv/bin/python"
+  else
+    printf '%s\n' "python3"
+  fi
+}
+
+boat_ensure_litime_venv() {
+  local dry_run="$1"
+  if [[ "$dry_run" == "1" ]]; then
+    boat_log "dry-run: would create $ROOT/.venv and pip install -e \".[daemon,ble]\" for the LiTime monitor"
+    return 0
+  fi
+  if ! boat_have_cmd python3; then
+    boat_warn "python3 not found; skipping LiTime host venv (systemd unit will not start)"
+    return 0
+  fi
+  if [[ ! -x "$ROOT/.venv/bin/python" ]]; then
+    boat_log "creating host venv at $ROOT/.venv for the LiTime monitor"
+    python3 -m venv "$ROOT/.venv"
+  fi
+  boat_log "installing fishing-mate[daemon,ble] into $ROOT/.venv"
+  (cd "$ROOT" && "$ROOT/.venv/bin/pip" install -q -e ".[daemon,ble]")
+}
+
+boat_render_litime_unit() {
+  local dest="$1"
+  local template="$ROOT/$BOAT_LITIME_UNIT_TEMPLATE"
+  [[ -f "$template" ]] || return 1
+  local python user
+  python="$(boat_litime_python)"
+  user="${SUDO_USER:-$USER}"
+  sed \
+    -e "s|@ROOT@|$ROOT|g" \
+    -e "s|@USER@|$user|g" \
+    -e "s|@PYTHON@|$python|g" \
+    "$template" >"$dest"
+}
+
+boat_install_litime_unit() {
+  local dry_run="$1"
+  local template="$ROOT/$BOAT_LITIME_UNIT_TEMPLATE"
+  if [[ ! -f "$template" ]]; then
+    boat_warn "LiTime systemd template missing at $template; skipping battery monitor install"
+    return 0
+  fi
+  boat_ensure_litime_venv "$dry_run"
+  if [[ "$dry_run" == "1" ]]; then
+    boat_log "dry-run: would install systemd unit $BOAT_LITIME_UNIT_NAME and enable --now"
+    boat_log "dry-run: LiTime monitor is read-only and never sends i-Pilot commands"
+    return 0
+  fi
+  if ! boat_have_cmd systemctl; then
+    boat_warn "systemctl not found; LiTime monitor unit was not installed"
+    return 0
+  fi
+  local rendered
+  rendered="$(mktemp)"
+  boat_render_litime_unit "$rendered"
+  if boat_have_cmd sudo && sudo -n true >/dev/null 2>&1; then
+    sudo cp "$rendered" "/etc/systemd/system/$BOAT_LITIME_UNIT_NAME"
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now "$BOAT_LITIME_UNIT_NAME"
+    boat_log "enabled systemd unit $BOAT_LITIME_UNIT_NAME"
+  elif [[ "$(id -u)" == "0" ]]; then
+    cp "$rendered" "/etc/systemd/system/$BOAT_LITIME_UNIT_NAME"
+    systemctl daemon-reload
+    systemctl enable --now "$BOAT_LITIME_UNIT_NAME"
+    boat_log "enabled systemd unit $BOAT_LITIME_UNIT_NAME"
+  else
+    boat_warn "need sudo to install $BOAT_LITIME_UNIT_NAME; rendered unit left unused"
+    boat_warn "on the Jetson: sudo cp <rendered> /etc/systemd/system/$BOAT_LITIME_UNIT_NAME && sudo systemctl enable --now $BOAT_LITIME_UNIT_NAME"
+  fi
+  rm -f "$rendered"
+}
+
+boat_restart_litime_unit() {
+  local dry_run="$1"
+  if [[ "$dry_run" == "1" ]]; then
+    boat_log "dry-run: would reinstall/restart systemd unit $BOAT_LITIME_UNIT_NAME"
+    return 0
+  fi
+  boat_install_litime_unit 0
+  if boat_have_cmd systemctl; then
+    if boat_have_cmd sudo && sudo -n true >/dev/null 2>&1; then
+      sudo systemctl restart "$BOAT_LITIME_UNIT_NAME" || boat_warn "could not restart $BOAT_LITIME_UNIT_NAME"
+    elif [[ "$(id -u)" == "0" ]]; then
+      systemctl restart "$BOAT_LITIME_UNIT_NAME" || boat_warn "could not restart $BOAT_LITIME_UNIT_NAME"
+    fi
+  fi
 }
 
 boat_wait_http() {
