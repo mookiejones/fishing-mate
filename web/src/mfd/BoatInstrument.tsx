@@ -1,4 +1,4 @@
-import { memo, useRef, type ReactNode } from "react";
+import { memo, useRef, type CSSProperties, type ReactNode } from "react";
 import { ipilotSteerTarget, powerPolePose } from "../scene/boat/kinematics";
 import { readingClass, readingLive } from "../status/freshness";
 import type { DaemonState } from "../types";
@@ -19,9 +19,20 @@ const LEFT = 206;
 const TOP = 212;
 const WIDTH = 412;
 const HEIGHT = 418;
-const VIEW_BOX = `${-LEFT} ${-TOP} ${WIDTH} ${HEIGHT}`;
-const acrossPct = (x: number) => `${(((x + LEFT) / WIDTH) * 100).toFixed(3)}%`;
-const downPct = (y: number) => `${(((y + TOP) / HEIGHT) * 100).toFixed(3)}%`;
+
+/** Part of the drawing: left, top, width, and height, measured from the middle of the disc. */
+type Box = readonly [x: number, y: number, width: number, height: number];
+const DISC: Box = [-LEFT, -TOP, WIDTH, HEIGHT];
+
+const pct = (value: number, of: number) => `${((value / of) * 100).toFixed(3)}%`;
+/** Puts a layer over its part of the drawing, turning about a point that may be outside it. */
+const place = ([x, y, width, height]: Box, [px, py]: readonly [number, number] = [0, 0]): CSSProperties => ({
+  left: pct(x + LEFT, WIDTH),
+  top: pct(y + TOP, HEIGHT),
+  width: pct(width, WIDTH),
+  height: pct(height, HEIGHT),
+  transformOrigin: `${pct(px - x, width)} ${pct(py - y, height)}`,
+});
 
 const polar = (radius: number, deg: number) => {
   const rad = (deg * Math.PI) / 180;
@@ -57,9 +68,12 @@ const STAR_LIGHT = [starSide(82, 34, 45, -45), starSide(STAR, 34, 0, -45)];
 const STAR_DARK = [starSide(82, 34, 45, 45), starSide(STAR, 34, 0, 45)];
 const CARDINAL: Record<number, string> = { 0: "N", 90: "E", 180: "S", 270: "W" };
 
+/** Everything round, so it can turn with the heading and still be one layer. */
 const CompassCard = memo(function CompassCard() {
   return (
     <>
+      <circle className="rose-water" r={RIM} />
+      <circle className="rose-shallow" r={STAR} />
       <path className="rose-rhumbs" d={RHUMBS} />
       {STAR_LIGHT.map((light, i) => (
         <g key={light}>
@@ -83,6 +97,8 @@ const CompassCard = memo(function CompassCard() {
           </text>
         );
       })}
+      <circle className="rose-edge" r={RIM} />
+      <circle className="rose-edge" r={BAND} />
     </>
   );
 });
@@ -115,16 +131,16 @@ const BoatPlan = memo(function BoatPlan() {
 });
 
 /**
- * One layer of the instrument, the size of the whole disc. Each is its own
- * element, because an iPad moves whole elements on the GPU but not shapes
- * inside one drawing.
+ * One layer of the instrument. Each is its own element, because an iPad moves
+ * whole elements on the GPU but not shapes inside one drawing. It blends every
+ * pixel of a layer, drawn on or not, so a layer is only as big as its drawing.
  */
-function Sheet({ className, turn, children }: { className: string; turn?: number; children: ReactNode }) {
+function Sheet({ box, className = "", turn, children }: { box: Box; className?: string; turn?: number; children: ReactNode }) {
   return (
     <svg
       className={`sheet ${className}`}
-      viewBox={VIEW_BOX}
-      style={turn == null ? undefined : { transform: `rotate(${turn}deg)` }}
+      viewBox={box.join(" ")}
+      style={turn == null ? place(box) : { ...place(box), transform: `rotate(${turn}deg)` }}
       aria-hidden="true"
       focusable="false"
     >
@@ -141,7 +157,7 @@ function useTurn(deg: number): number {
 
 function Flow({ className, turn, inward, glyph }: { className: string; turn: number; inward?: boolean; glyph: typeof WIND_GLYPH }) {
   return (
-    <Sheet className={`turns ${className}`} turn={turn}>
+    <Sheet box={[-20, -160, 40, 40]} className={`turns ${className}`} turn={turn}>
       <g transform="translate(0 -140)">
         <circle className="flow-puck" r="17.5" />
         <g transform={`scale(1.12) ${inward ? "rotate(180)" : ""} translate(-12 -12)`}>
@@ -155,7 +171,10 @@ function Flow({ className, turn, inward, glyph }: { className: string; turn: num
 
 const MOUNT_X = MOTOR_MOUNT.x * SCALE;
 const MOUNT_Y = MOTOR_MOUNT.y * SCALE + AFT;
-const MOUNT_ORIGIN = `${acrossPct(MOUNT_X)} ${downPct(MOUNT_Y)}`;
+/** The motor and up to three pull chevrons ahead of it, measured from the mount. */
+const MOTOR: Box = [-14, -66, 28, 84];
+const MOTOR_PLACE = place([MOUNT_X + MOTOR[0], MOUNT_Y + MOTOR[1], MOTOR[2], MOTOR[3]], [MOUNT_X, MOUNT_Y]);
+const PULL_HEIGHT = 20;
 
 function Motor({ state, live }: { state: DaemonState; live: boolean }) {
   const { motor } = state;
@@ -166,18 +185,18 @@ function Motor({ state, live }: { state: DaemonState; live: boolean }) {
   return (
     <div
       className={`sheet turns plan-motor ${running ? "running" : ""} ${live ? "" : "unknown"} ${stowed ? "stowed" : ""}`}
-      style={{ transform: `rotate(${turnDeg}deg)`, transformOrigin: MOUNT_ORIGIN }}
+      style={{ ...MOTOR_PLACE, transform: `rotate(${turnDeg}deg)` }}
     >
-      <Sheet className="">
-        <path className="motor-body" transform={`translate(${MOUNT_X} ${MOUNT_Y})`} d="M-7.5 10V-14a7.5 8 0 0 1 15 0V10a7.5 5 0 0 1-15 0z" />
-      </Sheet>
+      <svg className="sheet" viewBox={MOTOR.join(" ")} aria-hidden="true" focusable="false">
+        <path className="motor-body" d="M-7.5 10V-14a7.5 8 0 0 1 15 0V10a7.5 5 0 0 1-15 0z" />
+      </svg>
       {running &&
         Array.from({ length: pulls }, (_, i) => (
           <svg
             key={i}
             className={`pull pull-${i + 1}`}
-            viewBox="-14 -14 28 20"
-            style={{ left: acrossPct(MOUNT_X - 14), top: downPct(MOUNT_Y - 45 - i * 10) }}
+            viewBox={`-14 -14 28 ${PULL_HEIGHT}`}
+            style={{ top: pct(-45 - i * 10 - MOTOR[1], MOTOR[3]), height: pct(PULL_HEIGHT, MOTOR[3]) }}
             aria-hidden="true"
             focusable="false"
           >
@@ -188,12 +207,15 @@ function Motor({ state, live }: { state: DaemonState; live: boolean }) {
   );
 }
 
+const POLE_X = POLE_MOUNT.x * SCALE;
+const POLE_Y = POLE_MOUNT.y * SCALE + AFT;
+
 function Pole({ state }: { state: DaemonState }) {
   const { angle_deg, state: phase } = state.power_pole;
   const reach = 8 + powerPolePose(angle_deg).carrier.z * SCALE * 1.35;
   return (
-    <Sheet className="plan-pole">
-      <g transform={`translate(${POLE_MOUNT.x * SCALE} ${POLE_MOUNT.y * SCALE + AFT})`}>
+    <Sheet box={[POLE_X - 14, POLE_Y - 10, 28, 80]} className="plan-pole">
+      <g transform={`translate(${POLE_X} ${POLE_Y})`}>
         {readingLive(state, "power_pole") && (
           <>
             <path className="pole-reach" d={`M0 0V${reach.toFixed(1)}`} />
@@ -206,6 +228,10 @@ function Pole({ state }: { state: DaemonState }) {
   );
 }
 
+const RING = HOLD_RING_M * SCALE;
+const RING_SIZE = 2 * (RING + 12);
+const RING_PLACE = place([-RING_SIZE / 2, AFT - RING_SIZE / 2, RING_SIZE, RING_SIZE]);
+
 function SpotLockRing({ state }: { state: DaemonState }) {
   const { boat } = state;
   const target = boat.spot_lock_target;
@@ -215,19 +241,13 @@ function SpotLockRing({ state }: { state: DaemonState }) {
   const right = east * Math.cos(rad) - north * Math.sin(rad);
   const ahead = east * Math.sin(rad) + north * Math.cos(rad);
   const limit = Math.min(1, 1.6 / (Math.hypot(right, ahead) || 1)) * SCALE;
-  const r = HOLD_RING_M * SCALE;
   return (
-    <div
-      className="sheet turns"
-      style={{ transform: `translate(${((right * limit) / WIDTH) * 100}%, ${((-ahead * limit) / HEIGHT) * 100}%)` }}
-    >
-      <Sheet className="hold-ring">
-        <g transform={`translate(0 ${AFT})`}>
-          <circle className="hold-casing" r={r} />
-          <circle r={r} />
-          <path d={`M0 ${-r - 9}v18M0 ${r - 9}v18M${-r - 9} 0h18M${r - 9} 0h18`} />
-        </g>
-      </Sheet>
+    <div className="sheet turns" style={{ ...RING_PLACE, transform: `translate(${pct(right * limit, RING_SIZE)}, ${pct(-ahead * limit, RING_SIZE)})` }}>
+      <svg className="sheet hold-ring" viewBox={`${-RING_SIZE / 2} ${-RING_SIZE / 2} ${RING_SIZE} ${RING_SIZE}`} aria-hidden="true" focusable="false">
+        <circle className="hold-casing" r={RING} />
+        <circle r={RING} />
+        <path d={`M0 ${-RING - 9}v18M0 ${RING - 9}v18M${-RING - 9} 0h18M${RING - 9} 0h18`} />
+      </svg>
     </div>
   );
 }
@@ -272,34 +292,30 @@ export default function BoatInstrument({ state, live, motorLive }: { state: Daem
           role="img"
           aria-label={`Heading ${fmtLiveDeg(boat.heading_deg, headingLive)}, course ${fmtLiveDeg(boat.cog_deg, cogLive)}`}
         >
-          <Sheet className="rose-pool">
-            <circle className="rose-water" r={RIM} />
-            <circle className="rose-shallow" r={STAR} />
-          </Sheet>
-          {headingLive && (
-            <Sheet className="turns rose-card" turn={-heading}>
+          {headingLive ? (
+            <Sheet box={DISC} className="turns rose-card" turn={-heading}>
               <CompassCard />
             </Sheet>
+          ) : (
+            <Sheet box={DISC}>
+              <circle className="rose-edge" r={RIM} />
+            </Sheet>
           )}
-          <Sheet className="">
-            <circle className="rose-edge" r={RIM} />
-            {headingLive && <circle className="rose-edge" r={BAND} />}
-          </Sheet>
           {headingLive && cogLive && (
-            <Sheet className="turns rose-cog" turn={cog}>
+            <Sheet box={[-16, -187, 32, 189]} className="turns rose-cog" turn={cog}>
               <path className="cog-line" d="M0 0V-160" />
               <path className="cog-head" d="M0-184l13 26-13-7-13 7z" />
             </Sheet>
           )}
           {headingLive && windLive && environment.wind_speed_mps >= 0.05 && <Flow className="rose-wind" turn={wind} inward glyph={WIND_GLYPH} />}
           {headingLive && currentLive && environment.current_speed_mps >= 0.005 && <Flow className="rose-current" turn={current} glyph={CURRENT_GLYPH} />}
-          <Sheet className="rose-boat">
+          <Sheet box={[-42, -78, 90, 206]} className="rose-boat">
             <BoatPlan />
           </Sheet>
           <Pole state={state} />
           {motor.spot_lock && <SpotLockRing key={holds} state={state} />}
           <Motor state={state} live={live && motorLive} />
-          <Sheet className={`rose-lubber ${headingHeld ? "locked" : ""}`}>
+          <Sheet box={[-28, -214, 56, 40]} className={`rose-lubber ${headingHeld ? "locked" : ""}`}>
             {headingHeld && <path className="lubber-rails" d="M-23-207v29M23-207v29" />}
             <path className="lubber" d="M-15-211h30L0-184z" />
           </Sheet>
