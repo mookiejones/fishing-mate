@@ -764,8 +764,9 @@ input[type="range"]::-moz-range-thumb {
 .dock-body { flex: 1; min-height: 0; overflow: auto; padding: var(--pad); overscroll-behavior: contain; }
 
 .docked { display: grid; grid-template-columns: 1fr 1fr; gap: var(--touch-gap); }
-.docked .steer-pad { flex-direction: column; justify-content: center; gap: 6px; padding: 0; font-size: var(--t-name); }
-.docked .steer-pad .btn-icon { width: 46px; height: 28px; }
+/* Centered on the whole pad, not the face: capitals leave a gap under them that takes up the difference. */
+.docked .steer-pad { flex-direction: column; justify-content: center; gap: 4px; padding: 0; font-size: var(--t-name); }
+.docked .steer-pad .btn-icon { width: 41px; height: 25px; }
 .docked .steer-pad .btn-label { padding-top: 0.1em; line-height: 0.98; }
 .sim-stage .arm-btn { gap: 5px; font-size: var(--t-label); }
 .sim-stage .arm-btn .btn-label { width: auto; white-space: nowrap; }
@@ -874,7 +875,9 @@ input[type="range"]::-moz-range-thumb {
 }
 /* On the smallest, the figure says what the battery picture says. */
 @media (min-width: 1000px) and (max-width: 1099px) {
+  .dock-body { padding-inline: 7px; }
   .docked .switch { font-size: var(--t-cap); }
+  .docked .speed-btn, .pole-dock .pole-btn { font-size: var(--t-min); }
   .tab { padding-inline: 7px; }
   .chip { padding-inline: 1px; }
   .chip-value { font-size: 16px; }
@@ -949,4 +952,23 @@ input[type="range"]::-moz-range-thumb {
   .dock-handle { cursor: auto; touch-action: auto; padding-left: 12px; }
   .dock-grip, .dock-icon-btn:not(.dock-hide) { display: none !important; }
   .inspector-dock { height: 300px; }
+}
+
+/* The narrowest phones. */
+@media (max-width: 379px) {
+  .tab { padding-inline: 4px; font-size: var(--t-cap); }
+  .helm .steer-pad { gap: 6px; font-size: var(--t-label); }
+  .helm .steer-pad .btn-icon { width: 42px; height: 25px; }
+  /* The words come first, whole. Clear E-Stop goes under them. */
+  .alert:has(.clear-btn) { flex-wrap: wrap; gap: 6px; }
+  .alert:has(.clear-btn) p { flex-basis: 100%; }
+}
+/* An iPad's Slide Over window. */
+@media (max-width: 339px) {
+  .masthead { gap: 6px 2px; padding-inline: 4px; }
+  .tab { padding-inline: 2px; min-width: 44px; }
+  .read-hero strong { font-size: 40px; }
+  .read-list { column-gap: 8px; }
+  .read-list dd { font-size: var(--t-text); }
+  .read-depth dd { font-size: var(--t-name); }
 }
