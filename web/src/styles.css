@@ -357,8 +357,15 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 
 /* Hollow and dashed: the last known value, not the current one. Nothing here may move. */
 .not-live .read-hero strong, .not-live .read-list dd, .not-live .speed-readout strong, .not-live .hud-top dd, .hud-top .not-live dd,
-.not-live .pole-state, .not-live .pole-angle, .not-live .battery-chip strong, .battery-grid.not-live dd {
+.not-live .pole-state, .not-live .pole-angle, .not-live .battery-chip strong, .battery-grid.not-live dd,
+.reading-stale strong, .reading-stale dd, .hud-top .reading-stale dd, .pole-graphic.reading-stale .pole-state, .pole-graphic.reading-stale .pole-angle {
   color: transparent; -webkit-text-stroke: 1.6px var(--ink);
+}
+.reading-stale dd, .hud-top .reading-stale dd, .pole-graphic.reading-stale .pole-state, .pole-graphic.reading-stale .pole-angle {
+  -webkit-text-stroke-width: 0.9px;
+}
+.reading-stale, .pole-graphic.reading-stale .pole-state {
+  outline: 2px dashed var(--off-line); outline-offset: 3px;
 }
 .not-live .read-list dd, .not-live .hud-top dd, .hud-top .not-live dd, .not-live .pole-state, .not-live .battery-chip strong, .battery-grid.not-live dd { -webkit-text-stroke-width: 0.9px; }
 .not-live .battery-chip:not(.tone-ok) strong { -webkit-text-stroke-color: currentColor; color: inherit; }

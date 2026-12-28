@@ -30,7 +30,8 @@
         "tests/theme-tokens.test.ts",
         "tests/annunciator.test.ts",
         "tests/instrument.test.ts",
-        "tests/touch-ergonomics.test.ts"
+        "tests/touch-ergonomics.test.ts",
+        "tests/steer-hold.test.ts"
       ],
       "console": "integratedTerminal"
     },
@@ -86,6 +87,19 @@
       "env": {
         "PYTHONPATH": "${workspaceFolder}/src",
         "FISHING_MATE_CONFIG_DIR": "${workspaceFolder}/local-config"
+      },
+      "preLaunchTask": "python: install editable"
+    },
+    {
+      "name": "pytest: live telemetry",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q", "tests/test_daemon_live_telemetry.py", "tests/test_daemon_safety.py"],
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src"
       },
       "preLaunchTask": "python: install editable"
     },

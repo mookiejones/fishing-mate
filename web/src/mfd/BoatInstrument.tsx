@@ -2,7 +2,8 @@ import { memo, useRef } from "react";
 import { ipilotSteerTarget, powerPolePose } from "../scene/boat/kinematics";
 import type { DaemonState } from "../types";
 import { MOTOR_MOUNT, planPath, POLE_MOUNT } from "./boatPlan";
-import { fmtDeg, nearestTurn } from "./format";
+import { readingClass, readingLive } from "../status/freshness";
+import { fmtLiveDeg, fmtLiveNumber, nearestTurn } from "./format";
 import { CURRENT_GLYPH, FlowIcon, WIND_GLYPH } from "./icons";
 
 /** SVG units per metre. The compass disc is 400 units across. */
@@ -126,6 +127,13 @@ function SpotLockRing({ state }: { state: DaemonState }) {
  */
 export default function BoatInstrument({ state, live, motorLive }: { state: DaemonState; live: boolean; motorLive: boolean }) {
   const { boat, environment, motor } = state;
+  const headingLive = readingLive(state, "heading");
+  const sogLive = readingLive(state, "sog");
+  const cogLive = readingLive(state, "cog");
+  const depthLive = readingLive(state, "depth");
+  const positionLive = readingLive(state, "position");
+  const windLive = readingLive(state, "wind");
+  const currentLive = readingLive(state, "current");
   const heading = useTurn(boat.heading_deg);
   const cog = useTurn(boat.cog_deg - boat.heading_deg);
   const wind = useTurn(environment.wind_from_deg - boat.heading_deg);
@@ -133,19 +141,19 @@ export default function BoatInstrument({ state, live, motorLive }: { state: Daem
 
   return (
     <section className="instrument" aria-label="Navigation">
-      <div className="read-hero read-hdg">
+      <div className={readingClass(state, "heading", "read-hero read-hdg")}>
         <span className="read-label">HDG</span>
-        <strong>{fmtDeg(boat.heading_deg)}</strong>
+        <strong>{fmtLiveDeg(boat.heading_deg, headingLive)}</strong>
       </div>
-      <div className="read-hero read-sog">
+      <div className={readingClass(state, "sog", "read-hero read-sog")}>
         <span className="read-label">SOG MPH</span>
-        <strong>{boat.sog_mph.toFixed(1)}</strong>
+        <strong>{fmtLiveNumber(boat.sog_mph, 1, sogLive)}</strong>
       </div>
       <svg
-        className="rose"
+        className={`rose ${headingLive ? "" : "reading-stale"}`}
         viewBox="-206 -212 412 418"
         role="img"
-        aria-label={`Heading ${fmtDeg(boat.heading_deg)}, course ${fmtDeg(boat.cog_deg)}`}
+        aria-label={`Heading ${fmtLiveDeg(boat.heading_deg, headingLive)}, course ${fmtLiveDeg(boat.cog_deg, cogLive)}`}
       >
         <circle className="rose-water" r="197" />
         <g className="rose-turn" style={{ transform: `rotate(${-heading}deg)` }}>
@@ -153,8 +161,8 @@ export default function BoatInstrument({ state, live, motorLive }: { state: Daem
         </g>
         <circle className="rose-edge" r="197" />
         <circle className="rose-edge" r="187" />
-        {environment.wind_speed_mps >= 0.05 && <Flow className="rose-wind" turn={wind} inward glyph={WIND_GLYPH} />}
-        {environment.current_speed_mps >= 0.005 && <Flow className="rose-current" turn={current} glyph={CURRENT_GLYPH} />}
+        {windLive && environment.wind_speed_mps >= 0.05 && <Flow className="rose-wind" turn={wind} inward glyph={WIND_GLYPH} />}
+        {currentLive && environment.current_speed_mps >= 0.005 && <Flow className="rose-current" turn={current} glyph={CURRENT_GLYPH} />}
         <g transform={`translate(0 ${AFT})`}>
           <path className="plan-hull" d={HULL} />
           <path className="plan-line" d={DECK} />
@@ -172,41 +180,41 @@ export default function BoatInstrument({ state, live, motorLive }: { state: Daem
         <path className={`rose-lubber ${motor.autopilot_on && live && motorLive ? "locked" : ""}`} d="M-15-211h30L0-184z" />
       </svg>
       <dl className="read-list read-left">
-        <div className="read-course">
+        <div className={readingClass(state, "cog", "read-course")}>
           <dt>COG</dt>
-          <dd>{fmtDeg(boat.cog_deg)}</dd>
+          <dd>{fmtLiveDeg(boat.cog_deg, cogLive)}</dd>
         </div>
-        <div className="read-depth">
+        <div className={readingClass(state, "depth", "read-depth")}>
           <dt>DEPTH</dt>
           <dd>
-            {boat.depth_m.toFixed(1)} <small>m</small>
+            {fmtLiveNumber(boat.depth_m, 1, depthLive)} <small>m</small>
           </dd>
         </div>
-        <div className="read-fix">
+        <div className={readingClass(state, "position", "read-fix")}>
           <dt>LAT</dt>
-          <dd>{boat.lat.toFixed(5)}</dd>
+          <dd>{fmtLiveNumber(boat.lat, 5, positionLive)}</dd>
         </div>
       </dl>
       <dl className="read-list read-right">
-        <div>
+        <div className={readingClass(state, "wind")}>
           <dt>
             <FlowIcon glyph={WIND_GLYPH} /> WIND
           </dt>
           <dd>
-            {environment.wind_speed_mps.toFixed(1)} <small>m/s</small>
+            {fmtLiveNumber(environment.wind_speed_mps, 1, windLive)} <small>m/s</small>
           </dd>
         </div>
-        <div>
+        <div className={readingClass(state, "current")}>
           <dt>
             <FlowIcon glyph={CURRENT_GLYPH} /> CURRENT
           </dt>
           <dd>
-            {environment.current_speed_mps.toFixed(2)} <small>m/s</small>
+            {fmtLiveNumber(environment.current_speed_mps, 2, currentLive)} <small>m/s</small>
           </dd>
         </div>
-        <div className="read-fix">
+        <div className={readingClass(state, "position", "read-fix")}>
           <dt>LON</dt>
-          <dd>{boat.lon.toFixed(5)}</dd>
+          <dd>{fmtLiveNumber(boat.lon, 5, positionLive)}</dd>
         </div>
       </dl>
     </section>

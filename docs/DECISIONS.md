@@ -6,6 +6,14 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
+## 2026-12-28 — Live Helm readings, Disarm stops the prop, E-Stop drops assists, steer hold releases on leave
+
+- **Live telemetry is never a frozen sim default.** On a real (non-mock) motor link the daemon no longer leaves `state.boat` at the simulator's last or initial pose. Heading, SOG, and COG come from i-Pilot status. Position, depth, wind, current, and Power-Pole angle come from Signal K when those paths arrive. Anything unsourced or older than its stale window is marked `available`/`stale`/`live` with a timestamp. Helm and 3D Sim draw those readings hollow/dashed (`docs/ui-design.md`). Signal K publish omits unsourced live fields so a frozen default is not rebroadcast. Mock and browser-sim keep physics as the source and mark every reading live.
+- **Disarm stops the prop.** Disarm still releases steering, then sends prop-off (thrust 0) and waits for the motor to confirm. Commands stay one-at-a-time with an ack before the next frame. Shutdown uses the same path.
+- **E-Stop drops every assist.** After steer release, prop stop, and Spot-Lock off, E-Stop also turns Heading Lock and High Speed off and confirms each. The physical remote and kill switch remain the primary stop.
+- **Steer hold ends when the screen leaves.** Helm and 3D Sim send release and stop heartbeats on pointer up/cancel/lost capture, unmount, route change, `visibilitychange`/`pagehide`, and window blur. The daemon steer heartbeat watchdog is unchanged.
+- **Unchanged:** Passive boot, Arm Control, no pipelining, 1.25 s link watchdog and reconnect, Power-Pole interlock when a live pole angle is known, 8 s max steer hold.
+
 ## 2026-12-28 — LiTime reader is zero-touch with auto-discovery; Helm shows bow battery
 
 - **Zero-touch on the Jetson:** After `scripts/deploy-jetson.sh` or `scripts/update-boat.sh`, `fishing-mate-litime.service` starts in live mode (`FISHING_MATE_LITIME_MODE=live`). Charles does not run a scan/read CLI. The CLI stays an optional diagnostic.

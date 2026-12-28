@@ -127,17 +127,24 @@ test("an E-Stop that did not reach the boat is an alarm until one does", () => {
   assert.equal(plain.detail, "The boat did not answer.");
 });
 
-test("disarming with the prop on is called out, because it does not stop the prop", () => {
+test("disarming stops the prop, and a prop left on while passive is still called out", () => {
   const sim = makeSim();
   sim.arm();
   sim.motorCommand("speed-up");
   sim.motorCommand("prop");
   assert.ok(!ids(sim.snapshot()).includes("running"));
   sim.disarm();
-  const state = sim.snapshot();
-  assert.equal(state.motor.prop_on, true);
-  assert.ok(ids(state).includes("running"));
-  assert.equal(modeOf(state).id, "passive");
+  const stopped = sim.snapshot();
+  assert.equal(stopped.motor.prop_on, false);
+  assert.ok(!ids(stopped).includes("running"));
+  assert.equal(modeOf(stopped).id, "passive");
+
+  sim.arm();
+  sim.motorCommand("prop");
+  sim.armed = false;
+  const leftover = sim.snapshot();
+  assert.equal(leftover.motor.prop_on, true);
+  assert.ok(ids(leftover).includes("running"));
 });
 
 test("hand remote, pole interlock, and refusals sit beside the mode", () => {

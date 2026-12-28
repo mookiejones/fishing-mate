@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { api } from "../api";
+import { SteerHoldSession } from "../status/steerHold";
 import { steeringSide, type Side } from "../status/steer";
 import type { DaemonState } from "../types";
 import {
@@ -38,15 +39,33 @@ export default function HelmControls({
   /** Board heading on Helm. The 3D Sim dock has its own. */
   title?: string;
 }) {
-  const holdTimer = useRef<number | null>(null);
-  const holdGen = useRef(0);
   const [held, setHeld] = useState<"left" | "right" | null>(null);
   const steering = steeringSide(state);
+  const session = useRef<SteerHoldSession | null>(null);
+  if (session.current === null) {
+    session.current = new SteerHoldSession(
+      {
+        steer: (direction) => api.steer(direction),
+        heartbeat: () => api.heartbeat(),
+        release: () => api.release(),
+      },
+      (side) => {
+        setHeld(side);
+        onHeld(side);
+      },
+      onError,
+    );
+  }
 
   useEffect(() => {
-    onHeld(held);
-    return () => onHeld(null);
-  }, [held, onHeld]);
+    const hold = session.current;
+    if (!hold) return;
+    const unbind = hold.bindWindow(window);
+    return () => {
+      unbind();
+      onHeld(null);
+    };
+  }, [onHeld]);
 
   const run = async (fn: () => Promise<unknown>) => {
     try {
@@ -56,36 +75,14 @@ export default function HelmControls({
     }
   };
 
-  const clearHoldTimer = () => {
-    if (holdTimer.current) {
-      window.clearInterval(holdTimer.current);
-      holdTimer.current = null;
-    }
-  };
-
   const startHold = (direction: "left" | "right", event: PointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    const gen = ++holdGen.current;
-    setHeld(direction);
-    void run(async () => {
-      await api.steer(direction);
-      if (holdGen.current !== gen) {
-        await api.release();
-        return;
-      }
-      clearHoldTimer();
-      holdTimer.current = window.setInterval(() => {
-        void api.heartbeat().catch(() => undefined);
-      }, 180);
-    });
+    session.current?.start(direction);
   };
 
   const endHold = () => {
-    holdGen.current += 1;
-    setHeld(null);
-    clearHoldTimer();
-    void api.release().catch(() => undefined);
+    session.current?.release();
   };
 
   const steerPad = (direction: "left" | "right", label: string, icon: ReactNode) => (

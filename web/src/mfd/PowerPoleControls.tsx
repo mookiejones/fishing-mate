@@ -1,4 +1,5 @@
 import { api } from "../api";
+import { readingLive } from "../status/freshness";
 import type { DaemonState } from "../types";
 import { DeployPoleIcon, StowPoleIcon } from "./icons";
 import Plate from "./Plate";
@@ -52,11 +53,17 @@ export default function PowerPoleControls({
           </span>
         </button>
       )}
-      {showGraphic && <PowerPoleGraphic angleDeg={state.power_pole.angle_deg} state={state.power_pole.state} />}
+      {showGraphic && (
+        <PowerPoleGraphic
+          angleDeg={state.power_pole.angle_deg}
+          state={state.power_pole.state}
+          live={readingLive(state, "power_pole")}
+        />
+      )}
       {showSlider && (
         <label className="touch-slider">
           <span>
-            Pole <b>{state.power_pole.angle_deg.toFixed(0)}°</b>
+            Pole <b>{readingLive(state, "power_pole") ? `${state.power_pole.angle_deg.toFixed(0)}°` : "—"}</b>
           </span>
           <input
             type="range"

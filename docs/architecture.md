@@ -70,13 +70,15 @@ The daemon lives in `src/fishing_mate/daemon/` and wraps `fishing_mate.ipilot`.
 - Boot is always **passive / read-only telemetry**. Motor actuation is rejected until **Arm Control**.
 - i-Pilot frames are never pipelined; the existing controller waits for each `0x02` ack.
 - Link watchdog: **1.25 s** without a successful poll → release steer, drop to passive, auto-reconnect (~1.7 s) with handshake + `F3 00`.
-- Steer is a deadman: the Helm sends press-and-hold heartbeats; missed heartbeats send `0xFF`.
+- Steer is a deadman: the Helm sends press-and-hold heartbeats; missed heartbeats send `0xFF`. Leaving the screen, hiding the page, or blurring the window also sends release and stops the heartbeats.
+- **Disarm** releases steer, then stops the prop (thrust 0) and confirms. **E-Stop** also turns Spot-Lock, Heading Lock, and High Speed off.
+- On a real motor link, Helm pose comes from i-Pilot (heading, SOG, COG) and Signal K (position, depth, Power-Pole when published). Unsourced or stale readings are flagged and drawn hollow; they are never shown as live sim defaults.
 
 ### Safety invariants
 
 1. Always boot passive. No silent prop start or heading change.
 2. **Arm Control** is an explicit tap.
-3. Physical remote activity **or** in-app **E-Stop** immediately sends `0xFF`, cancels steer-hold/automation, and drops to passive.
+3. Physical remote activity **or** in-app **E-Stop** immediately sends `0xFF`, stops the prop, drops Spot-Lock / Heading Lock / High Speed, cancels steer-hold/automation, and drops to passive. Disarm releases steer and stops the prop.
 4. **Power-Pole-down propulsion interlock**: warning banner; prop-on is refused unless the operator enables the optional soft-lock override.
 5. Never pipeline i-Pilot `0x01` frames.
 6. 1.25 s link-loss watchdog and auto-reconnect.
@@ -155,9 +157,9 @@ Boat-specific settings live only in gitignored `local-config/` (typically `local
 - **3D Sim & Inspector** — the boat scene, framed by a telemetry panel, view and layer switches, an i-Pilot drive panel, a separate Power-Pole panel, and a protocol inspector. The panels reuse the Helm controls. Both can be hidden from the header or the `Drive` / `Pole` switches, and dragged by the header grip; positions and visibility persist in `localStorage`. In iPad portrait they sit below the scene. Optional future roadmap for a Banana River / Thousand Islands 3D world off Ramp Road, Cocoa Beach: [`3d-environment-thousand-islands.md`](3d-environment-thousand-islands.md).
 - **Config** — motor connection, Signal K URL + admin link, camera roles, and Power-Pole calibration, with 48 px touch targets and finger-sized sliders.
 
-The Day, Night, and Auto themes are CSS variables in `web/src/theme/tokens.css`. `web/src/status/` turns daemon state into what the screen says. It is display only: it never enables a control or sends a command. If state stops arriving for 2 seconds, the screen says NO DATA and draws the last readings hollow.
+The Day, Night, and Auto themes are CSS variables in `web/src/theme/tokens.css`. `web/src/status/` turns daemon state into what the screen says. It is display only: it never enables a control or sends a command. If state stops arriving for 2 seconds, the screen says NO DATA and draws the last readings hollow. A live-mode reading that is unsourced or stale is drawn hollow on its own, even while other readings stay live.
 
-iPad Safari hold-to-steer protection (`touch-action`, no text selection/callout, pointer-cancel release) is required on Helm. See [`DECISIONS.md`](DECISIONS.md).
+iPad Safari hold-to-steer protection (`touch-action`, no text selection/callout, pointer-cancel release, unmount/hide/blur release) is required on Helm. See [`DECISIONS.md`](DECISIONS.md).
 
 Two transports share the same UI:
 

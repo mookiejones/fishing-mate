@@ -266,7 +266,9 @@ def test_idempotent_set_helpers() -> None:
 
 
 def test_set_helpers_refuse_stale_or_disconnected_status() -> None:
-    controller, _motor = make_controller(status_fresh_s=0.01, auto_reconnect=False)
+    controller, _motor = make_controller(
+        status_fresh_s=0.01, poll_interval_s=1.0, auto_reconnect=False
+    )
     controller.connect()
     controller.wait_for_status()
     time.sleep(0.05)
