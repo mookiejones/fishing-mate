@@ -29,25 +29,33 @@ function Icon({ children, ...props }: SVGProps<SVGSVGElement> & { children: Reac
 
 const SOLID = { fill: "currentColor", stroke: "none" } as const;
 
-/** Road-curve chevrons. They march toward the edge only while steering is held. */
-export function SteerLeftIcon() {
+/**
+ * Road-curve chevrons. They march toward the edge only while steering is held.
+ * Each is its own picture, stacked in one place, because iPads only animate
+ * whole elements on the GPU.
+ */
+function Chevrons({ paths }: { paths: readonly string[] }) {
   return (
-    <Icon viewBox="0 0 40 24" {...SOLID}>
-      <path className="chev chev-3" d="M34 1 25 12l9 11h5l-9-11 9-11z" />
-      <path className="chev chev-2" d="M22.5 1 13.5 12l9 11h5l-9-11 9-11z" />
-      <path className="chev chev-1" d="M11 1 2 12l9 11h5L7 12l9-11z" />
-    </Icon>
+    <>
+      {paths.map((d, i) => (
+        <Icon key={d} viewBox="0 0 40 24" className={`chev chev-${i + 1}`} {...SOLID}>
+          <path d={d} />
+        </Icon>
+      ))}
+    </>
   );
 }
 
+/** Numbered from the outside in: the outer one lights last. */
+const CHEVRONS_LEFT = ["M11 1 2 12l9 11h5L7 12l9-11z", "M22.5 1 13.5 12l9 11h5l-9-11 9-11z", "M34 1 25 12l9 11h5l-9-11 9-11z"];
+const CHEVRONS_RIGHT = ["M29 1l9 11-9 11h-5l9-11-9-11z", "M17.5 1l9 11-9 11h-5l9-11-9-11z", "M6 1l9 11-9 11H1l9-11L1 1z"];
+
+export function SteerLeftIcon() {
+  return <Chevrons paths={CHEVRONS_LEFT} />;
+}
+
 export function SteerRightIcon() {
-  return (
-    <Icon viewBox="0 0 40 24" {...SOLID}>
-      <path className="chev chev-3" d="M6 1l9 11-9 11H1l9-11L1 1z" />
-      <path className="chev chev-2" d="M17.5 1l9 11-9 11h-5l9-11-9-11z" />
-      <path className="chev chev-1" d="M29 1l9 11-9 11h-5l9-11-9-11z" />
-    </Icon>
-  );
+  return <Chevrons paths={CHEVRONS_RIGHT} />;
 }
 
 export function SpeedDownIcon() {
@@ -68,13 +76,11 @@ export function SpeedUpIcon() {
 
 export function PropIcon() {
   return (
-    <Icon {...SOLID}>
-      <g className="prop-blades">
-        {[0, 120, 240].map((turn) => (
-          <path key={turn} transform={`rotate(${turn} 12 12)`} d="M10.4 9.2C7.6 6.6 8 2.4 11.4.8c3.6 1.2 4.8 5 2.9 8.1z" />
-        ))}
-        <circle cx="12" cy="12" r="2.5" />
-      </g>
+    <Icon className="prop-blades" {...SOLID}>
+      {[0, 120, 240].map((turn) => (
+        <path key={turn} transform={`rotate(${turn} 12 12)`} d="M10.4 9.2C7.6 6.6 8 2.4 11.4.8c3.6 1.2 4.8 5 2.9 8.1z" />
+      ))}
+      <circle cx="12" cy="12" r="2.5" />
     </Icon>
   );
 }

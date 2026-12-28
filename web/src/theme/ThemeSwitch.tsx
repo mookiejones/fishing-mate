@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { DayIcon, NightIcon } from "../mfd/icons";
+import SlidingPlate from "../mfd/SlidingPlate";
 import {
   applyTheme,
   readThemeMode,
@@ -50,7 +51,7 @@ export default function ThemeSwitch({ position }: { position?: Position | null }
         <button
           key={id}
           type="button"
-          className={`theme-btn ${mode === id ? "active" : ""}`}
+          className={`theme-btn theme-${id}`}
           aria-label={FACE[id].label}
           aria-pressed={mode === id}
           onClick={() => choose(id)}
@@ -58,6 +59,13 @@ export default function ThemeSwitch({ position }: { position?: Position | null }
           {FACE[id].content}
         </button>
       ))}
+      <SlidingPlate at={THEME_MODES.indexOf(mode)}>
+        {THEME_MODES.map((id) => (
+          <span key={id} className={`theme-btn theme-${id}`}>
+            {FACE[id].content}
+          </span>
+        ))}
+      </SlidingPlate>
     </div>
   );
 }

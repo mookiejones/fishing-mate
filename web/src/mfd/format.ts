@@ -4,9 +4,9 @@ export function fmtDeg(value: number): string {
   return `${String(wrapped).padStart(3, "0")}°`;
 }
 
-/** Hollow placeholder when a reading is unsourced or stale. */
+/** A dash when a reading is unsourced or stale. */
 export function fmtLiveDeg(value: number, live: boolean): string {
-  return live ? fmtDeg(value) : "———°";
+  return live ? fmtDeg(value) : "—";
 }
 
 export function fmtLiveNumber(value: number, digits: number, live: boolean): string {

@@ -1,19 +1,25 @@
 import { useRef, useState } from "react";
 import { api } from "../api";
 import Annunciator from "../mfd/Annunciator";
+import Figure from "../mfd/Figure";
 import FloatingDock, { readDockOpen, writeDockOpen } from "../mfd/FloatingDock";
-import { fmtLiveDeg, fmtLiveNumber } from "../mfd/format";
-import { readingClass, readingLive } from "../status/freshness";
+import { fmtDeg } from "../mfd/format";
+import { readingClass, readingLive, type ReadingName } from "../status/freshness";
 import HelmControls from "../mfd/HelmControls";
+import { leaveGhost } from "../mfd/motion";
 import PowerPoleControls from "../mfd/PowerPoleControls";
 import SafetyBar, { useSafetyBarInset } from "../mfd/SafetyBar";
+import SlidingPlate from "../mfd/SlidingPlate";
+import TouchSlider from "../mfd/TouchSlider";
 import BoatScene, { type SceneLayers } from "../scene/BoatScene";
 import { CAMERA_PRESETS, type CameraPresetId } from "../scene/CameraRig";
 import type { PowerPoleVisualState } from "../scene/boat/kinematics";
 import { useRefusal, useStaleSeconds, useSteerHold } from "../status/hooks";
 import type { Side } from "../status/steer";
-import type { InspectorEvent } from "../types";
+import type { DaemonState, InspectorEvent } from "../types";
 import { useDaemon, useInspectorEvents } from "../useDaemon";
+
+const CAMERAS = Object.keys(CAMERA_PRESETS) as CameraPresetId[];
 
 const POLE_LABELS: Record<PowerPoleVisualState, string> = {
   stowed: "STOWED",
@@ -26,6 +32,33 @@ function Toggle({ label, on, onClick }: { label: string; on: boolean; onClick: (
     <button type="button" className={`seg-btn ${on ? "active" : ""}`} aria-pressed={on} onClick={onClick}>
       {label}
     </button>
+  );
+}
+
+/** One reading over the scene: digits when it is live, a dash when it is not. */
+function HudReading({
+  state,
+  name,
+  label,
+  text,
+  unit,
+  className,
+}: {
+  state: DaemonState;
+  name: ReadingName;
+  label: string;
+  text: string;
+  unit?: string;
+  className?: string;
+}) {
+  const live = readingLive(state, name);
+  return (
+    <div className={readingClass(state, name, className)}>
+      <dt>{label}</dt>
+      <dd>
+        {live ? <Figure text={text} /> : "—"} {live && unit && <small>{unit}</small>}
+      </dd>
+    </div>
   );
 }
 
@@ -58,28 +91,45 @@ export default function SimInspector() {
   const [refused, setRefused] = useRefusal();
   const [finger, setFinger] = useState<Side | null>(null);
   const hold = useSteerHold(state, finger);
+  const stage = useRef<HTMLDivElement>(null);
   const safetyBar = useRef<HTMLDivElement>(null);
   useSafetyBarInset(safetyBar, state !== null);
 
   if (!state) return <div className="waiting">Loading simulator…</div>;
 
   const toggleLayer = (key: keyof SceneLayers) => setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  const fadeOut = (panel: string) => leaveGhost(stage.current?.querySelector<HTMLElement>(panel) ?? null);
   const setDriveOpen = (open: boolean) => {
+    if (!open) fadeOut(".drive-dock");
     setDockOpen(open);
     writeDockOpen("drive", open);
   };
   const setPolePanelOpen = (open: boolean) => {
+    if (!open) fadeOut(".pole-dock");
     setPoleOpen(open);
     writeDockOpen("pole", open);
+  };
+  const toggleInspector = () => {
+    if (inspectorOpen) fadeOut(".inspector-dock");
+    setInspectorOpen(!inspectorOpen);
   };
 
   return (
     <div className="sim">
       <div className="hud-tools">
         <div className="seg" role="group" aria-label="Camera view">
-          {(Object.keys(CAMERA_PRESETS) as CameraPresetId[]).map((id) => (
-            <Toggle key={id} label={CAMERA_PRESETS[id].label} on={preset === id} onClick={() => setPreset(id)} />
+          {CAMERAS.map((id) => (
+            <button key={id} type="button" className="seg-btn" aria-pressed={preset === id} onClick={() => setPreset(id)}>
+              {CAMERA_PRESETS[id].label}
+            </button>
           ))}
+          <SlidingPlate at={CAMERAS.indexOf(preset)}>
+            {CAMERAS.map((id) => (
+              <span key={id} className="seg-btn">
+                {CAMERA_PRESETS[id].label}
+              </span>
+            ))}
+          </SlidingPlate>
         </div>
         <div className="seg" role="group" aria-label="Scene layers">
           <Toggle label="HUD" on={hud} onClick={() => setHud(!hud)} />
@@ -90,37 +140,23 @@ export default function SimInspector() {
         <div className="seg" role="group" aria-label="Panels">
           <Toggle label="Pole" on={poleOpen} onClick={() => setPolePanelOpen(!poleOpen)} />
           <Toggle label="Drive" on={dockOpen} onClick={() => setDriveOpen(!dockOpen)} />
-          <Toggle label="Inspector" on={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)} />
+          <Toggle label="Inspector" on={inspectorOpen} onClick={toggleInspector} />
         </div>
       </div>
-      <div className={`sim-stage ${staleS === null ? "" : "not-live"}`}>
+      <div ref={stage} className={`sim-stage ${staleS === null ? "" : "not-live"}`}>
         <div className="scene-wrap">
           <BoatScene state={state} preset={preset} layers={layers} onPoleVisualState={setPoleVisual} />
         </div>
         <Annunciator state={state} staleS={staleS} refused={refused} hold={hold} onError={setRefused} />
         {hud && (
-          <dl className="hud-top">
-            <div className={readingClass(state, "heading", "hud-big")}>
-              <dt>HDG</dt>
-              <dd>{fmtLiveDeg(state.boat.heading_deg, readingLive(state, "heading"))}</dd>
-            </div>
-            <div className={readingClass(state, "sog", "hud-big")}>
-              <dt>SOG</dt>
-              <dd>{fmtLiveNumber(state.boat.sog_mph, 1, readingLive(state, "sog"))}</dd>
-            </div>
-            <div className={readingClass(state, "cog", "read-course")}>
-              <dt>COG</dt>
-              <dd>{fmtLiveDeg(state.boat.cog_deg, readingLive(state, "cog"))}</dd>
-            </div>
-            <div className={readingClass(state, "depth")}>
-              <dt>DPT</dt>
-              <dd>
-                {fmtLiveNumber(state.boat.depth_m, 1, readingLive(state, "depth"))} <small>m</small>
-              </dd>
-            </div>
+          <dl className="hud-top board">
+            <HudReading state={state} name="heading" label="HDG" text={fmtDeg(state.boat.heading_deg)} className="hud-big" />
+            <HudReading state={state} name="sog" label="SOG" text={state.boat.sog_mph.toFixed(1)} className="hud-big" />
+            <HudReading state={state} name="cog" label="COG" text={fmtDeg(state.boat.cog_deg)} className="read-course" />
+            <HudReading state={state} name="depth" label="DPT" text={state.boat.depth_m.toFixed(1)} unit="m" />
             <div className={state.connected ? "" : "not-live"}>
               <dt>PROP</dt>
-              <dd>{state.motor.prop_on ? state.motor.speed.toFixed(1) : "OFF"}</dd>
+              <dd>{state.motor.prop_on ? <Figure text={state.motor.speed.toFixed(1)} /> : "OFF"}</dd>
             </div>
             <div className={readingClass(state, "power_pole", `hud-pole pole-${poleVisual}`)}>
               <dt>POLE</dt>
@@ -154,32 +190,24 @@ export default function SimInspector() {
             <HelmControls state={state} onError={setRefused} onHeld={setFinger} />
             <div className="dock-env">
               <h3>Sim conditions</h3>
-              <label className="touch-slider">
-                <span>
-                  Wind <b>{state.environment.wind_speed_mps.toFixed(1)}</b>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={12}
-                  step={0.1}
-                  value={state.environment.wind_speed_mps}
-                  onChange={(event) => void api.environment({ wind_speed_mps: Number(event.target.value) })}
-                />
-              </label>
-              <label className="touch-slider">
-                <span>
-                  Current <b>{state.environment.current_speed_mps.toFixed(2)}</b>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={2}
-                  step={0.05}
-                  value={state.environment.current_speed_mps}
-                  onChange={(event) => void api.environment({ current_speed_mps: Number(event.target.value) })}
-                />
-              </label>
+              <TouchSlider
+                label="Wind"
+                shown={state.environment.wind_speed_mps.toFixed(1)}
+                min={0}
+                max={12}
+                step={0.1}
+                value={state.environment.wind_speed_mps}
+                onChange={(wind_speed_mps) => void api.environment({ wind_speed_mps })}
+              />
+              <TouchSlider
+                label="Current"
+                shown={state.environment.current_speed_mps.toFixed(2)}
+                min={0}
+                max={2}
+                step={0.05}
+                value={state.environment.current_speed_mps}
+                onChange={(current_speed_mps) => void api.environment({ current_speed_mps })}
+              />
               <button type="button" className="btn secondary" onClick={() => void api.remoteOverride()}>
                 <span className="btn-label">REMOTE OVERRIDE</span>
               </button>
@@ -194,7 +222,7 @@ export default function SimInspector() {
           </FloatingDock>
         )}
         {inspectorOpen && (
-          <aside className="inspector-dock" aria-label="Protocol inspector">
+          <aside className="inspector-dock board" aria-label="Protocol inspector">
             <Log
               title="i-Pilot frames"
               events={events.filter((event) => event.type === "ipilot").slice(-40)}

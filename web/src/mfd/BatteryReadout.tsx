@@ -1,26 +1,84 @@
-import { useState, type ReactNode } from "react";
-import { batteryFlagged, batteryFlagText, batteryFlow, batteryTone } from "../status/battery";
-import type { DaemonState } from "../types";
-import { BatteryIcon } from "./icons";
+import { useRef, useState, type ReactNode } from "react";
+import {
+  BATTERY_CRITICAL_PCT,
+  BATTERY_LOW_PCT,
+  batteryFlagged,
+  batteryFlagText,
+  batteryFlow,
+  batteryTone,
+} from "../status/battery";
+import type { BatteryState, DaemonState } from "../types";
+import { RING_CORES, RING_DASHES, RING_R, ringArc } from "./chargeRing";
+import Figure from "./Figure";
+import { BatteryIcon, ChevronIcon } from "./icons";
+import { leaveGhost } from "./motion";
 
-function Row({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+function Reading({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={wide ? "battery-wide" : undefined}>
+    <div>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
   );
 }
 
+function Amount({ value, digits, unit }: { value: number | null | undefined; digits: number; unit: string }) {
+  if (value == null) return <>—</>;
+  return (
+    <>
+      <Figure text={value.toFixed(digits)} /> <small>{unit}</small>
+    </>
+  );
+}
+
+const RING_MARK = `M0 ${-RING_R - 7}l-4.4-7.6h8.8z`;
+
+/** Charge around a dial, with the two levels that raise an alert marked on it. Hollow once the reading is old. */
+function ChargeRing({ percent, live }: { percent: number | null; live: boolean }) {
+  const level = Math.max(0, Math.min(100, percent ?? 0));
+  return (
+    <div className="charge-ring">
+      <svg viewBox="-66 -66 132 132" aria-hidden="true" focusable="false">
+        <circle className="ring-track" r={RING_R} pathLength="100" strokeDasharray={RING_DASHES} transform="rotate(-90)" />
+        {level >= 1 && <path className="ring-level" d={ringArc(RING_R, level)} pathLength={level} strokeDasharray={RING_DASHES} />}
+        {level >= 1 && !live && <path className="ring-hollow" d={ringArc(RING_R, level)} pathLength={level} {...RING_CORES} />}
+        <path className="ring-mark mark-low" d={RING_MARK} transform={`rotate(${BATTERY_LOW_PCT * 3.6})`} />
+        <path className="ring-mark mark-critical" d={RING_MARK} transform={`rotate(${BATTERY_CRITICAL_PCT * 3.6})`} />
+      </svg>
+      <dl>
+        <div>
+          <dt>SOC</dt>
+          <dd>{percent == null ? "—" : <Figure text={`${percent.toFixed(0)}%`} />}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function cellSpread(battery: BatteryState | undefined): ReactNode {
+  const { cell_min_v: low, cell_max_v: high } = battery ?? {};
+  if (low == null || high == null) return "—";
+  return (
+    <>
+      {low.toFixed(3)}–{high.toFixed(3)} <small>V, {Math.round((high - low) * 1000)} mV apart</small>
+    </>
+  );
+}
+
 export default function BatteryReadout({ state }: { state: DaemonState }) {
   const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLElement>(null);
   const battery = state.battery;
   const discovery = battery?.discovery_state || state.litime?.state || "searching";
   const tone = batteryTone(battery, discovery);
   const link = discovery.replace("-", " ").toUpperCase();
   const old = battery?.stale || discovery === "stale";
-  const show = (value: number | null | undefined, digits: number, unit: string) =>
-    value == null ? "—" : `${value.toFixed(digits)} ${unit}`;
+  const flow = battery ? batteryFlow(battery) : null;
+
+  const close = () => {
+    leaveGhost(panel.current);
+    setOpen(false);
+  };
 
   return (
     <div className="battery-readout">
@@ -28,12 +86,14 @@ export default function BatteryReadout({ state }: { state: DaemonState }) {
         type="button"
         className={`battery-chip tone-${tone}`}
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         <BatteryIcon percent={battery?.percent} />
         {battery ? (
           <>
-            <strong>{battery.percent.toFixed(0)}%</strong>
+            <strong>
+              <Figure text={`${battery.percent.toFixed(0)}%`} />
+            </strong>
             <span>
               {old ? "BATT OLD" : "BATT"}
               <br />
@@ -47,12 +107,18 @@ export default function BatteryReadout({ state }: { state: DaemonState }) {
             {discovery === "password-protected" ? "LOCKED" : link}
           </span>
         )}
+        <i className="chip-chevron">
+          <ChevronIcon />
+        </i>
       </button>
       {open && (
-        <section className={`battery-panel board tone-${tone}`} aria-label="Bow battery details">
+        <section ref={panel} className={`battery-panel board tone-${tone}`} aria-label="Bow battery details">
           <header className="board-head">
+            <span className="head-icon">
+              <BatteryIcon percent={battery?.percent} />
+            </span>
             <h2>Bow LiTime 36V</h2>
-            <button type="button" className="btn battery-close" onClick={() => setOpen(false)}>
+            <button type="button" className="btn battery-close" onClick={close}>
               <span className="btn-label">Close</span>
             </button>
           </header>
@@ -63,29 +129,42 @@ export default function BatteryReadout({ state }: { state: DaemonState }) {
                 : batteryFlagText(battery)}
             </p>
           )}
-          <dl className={`battery-grid ${old ? "not-live" : ""}`}>
-            <div className="battery-soc">
-              <dt>SOC</dt>
-              <dd>{battery ? `${battery.percent.toFixed(0)}%` : "—"}</dd>
-            </div>
-            <Row label="VOLTAGE">{show(battery?.voltage, 2, "V")}</Row>
-            <Row label="CURRENT">{show(battery?.current, 1, "A")}</Row>
-            <Row label="FLOW">{battery ? batteryFlow(battery) : "—"}</Row>
-            <Row label="POWER">{show(battery?.power_w, 0, "W")}</Row>
-            <Row label="REMAIN">{show(battery?.remaining_ah, 1, "Ah")}</Row>
-            <Row label="FULL">{show(battery?.full_ah, 1, "Ah")}</Row>
-            <Row label="CELLS" wide>
-              {battery?.cell_min_v != null && battery?.cell_max_v != null
-                ? `${battery.cell_min_v.toFixed(3)}–${battery.cell_max_v.toFixed(3)} V`
-                : "—"}
-            </Row>
-            <Row label="TEMP">{show(battery?.temperature_c, 0, "°C")}</Row>
-            <Row label="CYCLES">{battery?.cycles != null ? String(battery.cycles) : "—"}</Row>
-            <Row label="AGE">{show(battery?.age_s, 0, "s")}</Row>
-            <Row label="LINK" wide>
-              {link}
-            </Row>
-          </dl>
+          <div className={`battery-body ${old ? "not-live" : ""}`}>
+            <ChargeRing percent={battery ? battery.percent : null} live={!old} />
+            <dl className="battery-now">
+              <Reading label="VOLTAGE">
+                <Amount value={battery?.voltage} digits={2} unit="V" />
+              </Reading>
+              <Reading label="CURRENT">
+                <Amount value={battery?.current} digits={1} unit="A" />
+              </Reading>
+              <Reading label="POWER">
+                <Amount value={battery?.power_w} digits={0} unit="W" />
+              </Reading>
+              <Reading label="REMAIN">
+                <Amount value={battery?.remaining_ah} digits={1} unit="Ah" />
+              </Reading>
+              <Reading label="FULL">
+                <Amount value={battery?.full_ah} digits={1} unit="Ah" />
+              </Reading>
+              <Reading label="FLOW">{flow ?? "—"}</Reading>
+            </dl>
+            <dl className="battery-health">
+              <Reading label="CELLS">{cellSpread(battery)}</Reading>
+              <Reading label="TEMP">
+                <Amount value={battery?.temperature_c} digits={0} unit="°C" />
+              </Reading>
+              <Reading label="CYCLES">{battery?.cycles ?? "—"}</Reading>
+            </dl>
+          </div>
+          <p className="battery-source">
+            <span>
+              LINK <b>{link}</b>
+            </span>
+            <span>
+              AGE <b>{battery?.age_s != null ? `${battery.age_s.toFixed(0)} s` : "—"}</b>
+            </span>
+          </p>
         </section>
       )}
     </div>
