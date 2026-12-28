@@ -173,7 +173,8 @@ Live battery data comes **straight from the battery over BLE**. The cloud (`api.
 
 1. **Discover.** `bleak` scan, keep names matching `^LT-` or the `L-…` pattern above. Store the address only in gitignored `local-config/`. Docs and logs use `AA:BB:CC:DD:EE:FF`.
 2. **Connect** without pairing. Subscribe to FFE1 notifications. Write to FFE2 (fall back to FFE1).
-3. **Poll** `0x13` every 10–30 s (the app uses 5 s; battery state changes slowly). Send one request at a time and wait for the full response. No pipelining.
+3. **Read occasionally, then disconnect** (Charles's decision, 2026-12-27). The battery does not need constant monitoring like the trolling motor. Each cycle: **connect, read once** (one `0x13` status query), **disconnect**. Repeat about every **60–120 s**, with the interval configurable. Do **not** hold a persistent connection, and do not poll every 5 s like the app does. Send one request at a time and wait for the full response. No pipelining. Disconnecting after each read also frees the BMS for the phone app, since only one BLE central can connect at a time.
+   - **Yield to the trolling motor.** Skip or defer a battery read while the trolling motor is actively steering or i-Pilot traffic is busy. The battery reader runs independently and **never delays or blocks i-Pilot commands**; a deferred read simply happens later.
 4. **Reassemble** notifications into a buffer. A frame is complete when `len == length_field + 4`. Drop frames whose status byte != 0 or whose checksum fails. Pick V1/V2 by length.
 5. **Publish** Signal K deltas (reuse `daemon/signalk.py` `format_delta`) under `electrical.batteries.bow`:
 
@@ -192,8 +193,8 @@ Live battery data comes **straight from the battery over BLE**. The cloud (`api.
 | `electrical.batteries.bow.bms.protection`, `.fault`, `.dischargeEnabled` *(custom)* | 76, 80, 68 | decoded text / bool |
 
    Signal K capacity is in joules and temperature in kelvin. Ah and °C can also go on custom paths for the Helm display.
-6. **Link loss.** On disconnect or timeout, mark the battery data stale, disconnect cleanly, and reconnect with backoff. Never send a write command while recovering.
-7. **Bluetooth coexistence with the i-Pilot.** The i-Pilot link is Bluetooth Classic SPP and carries safety-critical motor control (steer hold/release watchdog, link-loss reconnect, no pipelining). BLE scanning and connections on the same radio share airtime and the controller. **Recommendation:** give the battery reader its own USB Bluetooth adapter (for example a CSR8510 or Intel AX210 dongle on a short USB extension outside the dry box) and pin bleak to it (`adapter="hci1"` on Linux). Keep `hci0` for the i-Pilot. If one radio must be shared, keep the battery poll slow (≥ 30 s), avoid continuous scanning, and confirm that i-Pilot latency and the watchdog are unaffected before using it on the water.
+6. **Link loss.** If a connect, read, or disconnect fails or times out, mark the battery data stale, disconnect cleanly, and try again on a later cycle with backoff (still only when i-Pilot traffic allows). Never send a write command while recovering.
+7. **Bluetooth coexistence with the i-Pilot.** The i-Pilot link is Bluetooth Classic SPP and carries safety-critical motor control (steer hold/release watchdog, link-loss reconnect, no pipelining). BLE scanning and connections on the same radio share airtime and the controller. The occasional connect/read/disconnect cycle above keeps battery radio use small. **Separate USB Bluetooth dongle: optional** (Charles's decision, 2026-12-27). **Start on the onboard radio** (`hci0`, shared with the i-Pilot). Add a dongle (for example an **RTL8761B**, Bluetooth 5, with an external antenna, on a short USB extension outside the dry box) **only if testing shows i-Pilot dropouts or weak range to the bow**. If a dongle is added, pin bleak to it (`adapter="hci1"` on Linux) and keep `hci0` for the i-Pilot. Either way, avoid continuous scanning and confirm that i-Pilot latency and the watchdog are unaffected before using the reader on the water.
 8. **Debug.** Any poller script or service gets VS Code configs (`.vscode/launch.json`, `.vscode/tasks.json`) like the rest of the repo.
 9. **Tests.** Unit-test the frame builder checksum, reassembly, checksum rejection, and V1/V2 parsing with synthetic frames built in the test. Do not commit captured frames from the real battery.
 
@@ -206,5 +207,5 @@ Live battery data comes **straight from the battery over BLE**. The cloud (`api.
 - [ ] Compare voltage, current, SOC, temperatures, and cell voltages with the LiTime app screen.
 - [ ] Confirm current sign while charging and while running the trolling motor.
 - [ ] Confirm which temperature slot is the cell and which is the MOSFET.
-- [ ] Check range from the stern dry box to the bow battery; decide on the USB adapter.
-- [ ] With the battery poller running, check i-Pilot link latency and watchdog behavior.
+- [ ] Check range from the stern dry box to the bow battery on the onboard radio; add the optional USB dongle only if range is weak or the i-Pilot drops out.
+- [ ] With the battery reader running its occasional connect/read/disconnect cycle, check i-Pilot link latency and watchdog behavior, including while steering is held.
