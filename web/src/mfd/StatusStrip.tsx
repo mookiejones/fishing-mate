@@ -1,5 +1,6 @@
 import type { DaemonState } from "../types";
 import type { TransportKind } from "../transport";
+import BatteryReadout from "./BatteryReadout";
 
 export default function StatusStrip({
   state,
@@ -8,7 +9,6 @@ export default function StatusStrip({
   state: DaemonState;
   transport: TransportKind | null;
 }) {
-  const battery = state.battery;
   return (
     <div className="status-strip">
       <span className={`status-item ${state.connected ? "live" : "fault"}`}>
@@ -17,9 +17,7 @@ export default function StatusStrip({
       <span className={`status-item ${state.signalk.connected ? "live" : ""}`}>
         SK {state.signalk.connected ? "STREAM" : "OFF"}
       </span>
-      <span className="status-item">
-        BATT {battery ? `${battery.voltage.toFixed(1)}V` : "—"}
-      </span>
+      <BatteryReadout state={state} />
       <span className={`status-item ${state.estop ? "fault" : state.armed ? "live" : "warn"}`}>
         {state.estop ? "E-STOP" : state.armed ? "ARMED" : "PASSIVE"}
       </span>

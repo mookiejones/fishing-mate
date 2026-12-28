@@ -191,22 +191,19 @@ python3 scripts/ipilot_status_test.py --self-test
 
 ## Quickstart: read-only LiTime battery
 
-Mock (no radio):
+On the Jetson, deploy or update, then look at the battery data on Helm. The systemd unit auto-discovers the bow pack. No CLI step.
 
 ```bash
-python3 -m fishing_mate.litime scan --mock
+scripts/deploy-jetson.sh
+```
+
+Dev/sim mock (no radio):
+
+```bash
 python3 -m fishing_mate.litime read --mock
 ```
 
-On the Jetson, after putting the battery BLE name or address in gitignored `local-config/config.yaml` (`litime.mode: live`):
-
-```bash
-python3 -m pip install -e ".[daemon,ble]"
-python3 -m fishing_mate.litime scan --live --show-address
-python3 -m fishing_mate.litime read --live
-```
-
-The reader sends only the allowlisted `0x13` status query (optional `0x16`/`0x43`/`0x10`/`0x41`). It never writes MOSFET, shutdown, heating, OTA, or password commands. Keep the phone LiTime app disconnected during a live read: the BMS accepts one BLE central at a time.
+The reader sends only the allowlisted `0x13` status query. It never writes MOSFET, shutdown, heating, OTA, or password commands. Keep the phone LiTime app disconnected while the boat reader is live: the BMS accepts one BLE central at a time. The CLI is optional diagnostics only.
 
 ## Live control
 

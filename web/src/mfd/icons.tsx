@@ -159,6 +159,17 @@ export function HideIcon() {
   );
 }
 
+export function BatteryIcon() {
+  return (
+    <Icon>
+      <rect x="3.4" y="7.2" width="15.2" height="9.6" rx="1.4" />
+      <path d="M18.6 10.2h1.8v3.6h-1.8" />
+      <path d="M6.2 12h3.2" />
+      <path d="M7.8 10.4v3.2" />
+    </Icon>
+  );
+}
+
 export function ResetDockIcon() {
   return (
     <Icon>

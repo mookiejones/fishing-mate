@@ -115,6 +115,25 @@ main { flex: 1; padding: 10px; }
 .status-item.live { color: var(--cyan); border-color: #1d4a52; }
 .status-item.warn { color: var(--amber); border-color: #5a4a18; }
 .status-item.fault { color: #f0c4cb; border-color: #6a2030; background: #1a0c10; }
+.battery-chip {
+  min-height: var(--touch-secondary);
+  display: inline-flex; align-items: center; gap: 8px;
+  cursor: pointer; font: inherit; letter-spacing: 0.06em;
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.battery-chip svg { width: 22px; height: 22px; }
+.battery-readout { display: contents; }
+.battery-panel { flex: 1 0 100%; margin: 0; }
+.battery-panel.warn { border-color: #5a4a18; }
+.battery-panel.fault { border-color: #6a2030; }
+.battery-close {
+  min-height: var(--touch-secondary); min-width: 88px;
+  border: var(--hairline); background: var(--surface-2); color: var(--label);
+  font: inherit; letter-spacing: 0.08em; cursor: pointer;
+  touch-action: manipulation;
+}
+.battery-grid { grid-template-columns: repeat(4, 1fr); }
 
 .instrument-row { display: flex; gap: 12px; align-items: center; justify-content: space-around; flex-wrap: wrap; }
 .instrument { display: block; max-width: 100%; height: auto; }
@@ -189,11 +208,18 @@ main { flex: 1; padding: 10px; }
 .pole-dock .btn.pole-btn { background: #221c0e; color: var(--amber); }
 .sim-safety .helm-safety-bar { margin: 0; background: var(--overlay); backdrop-filter: blur(10px); }
 .hud-top {
-  position: absolute; left: 10px; right: 10px; top: 10px; z-index: 3;
+  position: absolute; left: 10px; right: 10px; top: 10px; z-index: 9;
   display: grid; gap: 6px; pointer-events: none;
 }
 .hud-top .status-strip, .hud-telemetry {
   pointer-events: none;
+}
+.hud-top .battery-chip, .hud-top .battery-panel, .hud-top .battery-close {
+  pointer-events: auto;
+}
+.hud-top .battery-panel {
+  position: fixed; left: 10px; right: 10px; top: 118px; z-index: 9;
+  max-height: calc(100vh - 180px); overflow: auto;
 }
 .hud-telemetry {
   display: flex; flex-wrap: wrap; gap: 6px;

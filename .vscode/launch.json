@@ -278,7 +278,7 @@
       "type": "debugpy",
       "request": "launch",
       "module": "pytest",
-      "args": ["-q", "tests/test_litime_protocol.py", "tests/test_litime_poller.py", "tests/test_litime_cli.py"],
+      "args": ["-q", "tests/test_litime_protocol.py", "tests/test_litime_poller.py", "tests/test_litime_cli.py", "tests/test_litime_discovery.py"],
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {

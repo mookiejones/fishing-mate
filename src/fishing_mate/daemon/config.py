@@ -108,8 +108,10 @@ def default_config_dict() -> dict[str, Any]:
         "litime": {
             "enabled": True,
             "mode": "mock",
-            "name": "L-36050BNN100-B02817",
+            "name": None,
             "address": None,
+            "name_pattern": "^(LT-|L-)",
+            "preferred_prefix": "L-36050BNN100-",
             "adapter": "hci0",
             "poll_interval_s": 90,
             "stale_after_misses": 2,
@@ -118,6 +120,8 @@ def default_config_dict() -> dict[str, Any]:
             "nominal_voltage_v": 38.4,
             "connect_timeout_s": 8.0,
             "response_timeout_s": 2.0,
+            "scan_timeout_s": 5.0,
+            "cache_unreachable_s": 600,
         },
     }
 

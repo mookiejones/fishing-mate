@@ -279,27 +279,56 @@ boat_install_litime_unit() {
   local rendered
   rendered="$(mktemp)"
   boat_render_litime_unit "$rendered"
-  if boat_have_cmd sudo && sudo -n true >/dev/null 2>&1; then
-    sudo cp "$rendered" "/etc/systemd/system/$BOAT_LITIME_UNIT_NAME"
-    sudo systemctl daemon-reload
-    sudo systemctl enable --now "$BOAT_LITIME_UNIT_NAME"
-    boat_log "enabled systemd unit $BOAT_LITIME_UNIT_NAME"
-  elif [[ "$(id -u)" == "0" ]]; then
+  local installed=0
+  if [[ "$(id -u)" == "0" ]]; then
     cp "$rendered" "/etc/systemd/system/$BOAT_LITIME_UNIT_NAME"
     systemctl daemon-reload
     systemctl enable --now "$BOAT_LITIME_UNIT_NAME"
-    boat_log "enabled systemd unit $BOAT_LITIME_UNIT_NAME"
-  else
-    boat_warn "need sudo to install $BOAT_LITIME_UNIT_NAME; rendered unit left unused"
-    boat_warn "on the Jetson: sudo cp <rendered> /etc/systemd/system/$BOAT_LITIME_UNIT_NAME && sudo systemctl enable --now $BOAT_LITIME_UNIT_NAME"
+    installed=1
+  elif boat_have_cmd sudo; then
+    if sudo -n true >/dev/null 2>&1; then
+      sudo cp "$rendered" "/etc/systemd/system/$BOAT_LITIME_UNIT_NAME"
+      sudo systemctl daemon-reload
+      sudo systemctl enable --now "$BOAT_LITIME_UNIT_NAME"
+      installed=1
+    elif sudo cp "$rendered" "/etc/systemd/system/$BOAT_LITIME_UNIT_NAME" \
+      && sudo systemctl daemon-reload \
+      && sudo systemctl enable --now "$BOAT_LITIME_UNIT_NAME"; then
+      installed=1
+    fi
   fi
   rm -f "$rendered"
+  if [[ "$installed" != "1" ]]; then
+    boat_die "failed to install and enable $BOAT_LITIME_UNIT_NAME (need root or sudo)"
+  fi
+  boat_log "enabled systemd unit $BOAT_LITIME_UNIT_NAME (live discovery, no CLI step)"
+}
+
+boat_disable_litime_unit() {
+  local dry_run="$1"
+  if [[ "$dry_run" == "1" ]]; then
+    boat_log "dry-run: would stop/disable $BOAT_LITIME_UNIT_NAME if the rolled-back tree has no unit template"
+    return 0
+  fi
+  if ! boat_have_cmd systemctl; then
+    return 0
+  fi
+  if [[ "$(id -u)" == "0" ]]; then
+    systemctl disable --now "$BOAT_LITIME_UNIT_NAME" >/dev/null 2>&1 || true
+  elif boat_have_cmd sudo; then
+    sudo systemctl disable --now "$BOAT_LITIME_UNIT_NAME" >/dev/null 2>&1 || true
+  fi
+  boat_log "stopped $BOAT_LITIME_UNIT_NAME because this checkout has no LiTime unit template"
 }
 
 boat_restart_litime_unit() {
   local dry_run="$1"
   if [[ "$dry_run" == "1" ]]; then
     boat_log "dry-run: would reinstall/restart systemd unit $BOAT_LITIME_UNIT_NAME"
+    return 0
+  fi
+  if [[ ! -f "$ROOT/$BOAT_LITIME_UNIT_TEMPLATE" ]]; then
+    boat_disable_litime_unit 0
     return 0
   fi
   boat_install_litime_unit 0
