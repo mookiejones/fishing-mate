@@ -530,10 +530,13 @@ input[type="range"]::-moz-range-thumb {
 
 /* iPad mini or an older iPad in Safari with the tab and favorites bars showing. */
 @media (min-width: 1000px) and (min-height: 600px) and (max-height: 719px) and (min-aspect-ratio: 1/1) {
-  .helm { grid-template-rows: minmax(0, 1fr) max(108px, 18vh); }
-  .helm .switches { grid-auto-rows: minmax(56px, 1fr); gap: 8px; }
-  .helm .speed-row { margin-top: 8px; }
-  .helm .speed-btn { min-height: 60px; }
+  .helm { grid-template-rows: minmax(0, 1fr) max(108px, 18vh); row-gap: 12px; padding-block: 10px max(10px, env(safe-area-inset-bottom)); }
+  .helm .switches { grid-auto-rows: minmax(56px, 1fr); gap: 10px; }
+  .helm .switch { min-height: 56px; }
+  .helm .speed-row { margin-top: 10px; }
+  .helm .speed-btn { min-height: 58px; gap: 1px; }
+  .helm .speed-btn .btn-icon { width: 26px; height: 26px; }
+  .helm .speed-readout strong { font-size: 38px; }
   .helm .board-head { margin-bottom: 4px; }
   .helm .arm-btn { gap: 5px; font-size: 24px; }
 }

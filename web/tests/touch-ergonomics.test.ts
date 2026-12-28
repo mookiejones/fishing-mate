@@ -34,6 +34,21 @@ test("marine touch targets keep at least 56px primary and 48px secondary", () =>
   assert.match(css, /min-height:\s*var\(--touch-steer\)/);
 });
 
+test("no layout squeezes the motor switches or pole buttons together", () => {
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.(?:switches|switch|pole-row|pole-btn)\s*$/.test(selector.trim()));
+  assert.ok(rules.length >= 8);
+  for (const [, selector, body] of rules) {
+    const where = selector.trim();
+    if (/\.(?:switches|pole-row)$/.test(where)) {
+      const gap = /(?:^|;|\s)gap:\s*(\d+)px/.exec(body);
+      if (gap) assert.ok(Number(gap[1]) >= 10, `${where} gap ${gap[1]}px`);
+    }
+    for (const [, height] of body.matchAll(/(?:min-height|grid-auto-rows):\s*(?:minmax\()?(\d+)px/g)) {
+      assert.ok(Number(height) >= 56, `${where} is ${height}px tall`);
+    }
+  }
+});
+
 test("iPad Safari hold-to-steer protection and slider hit targets are present", () => {
   assert.match(css, /touch-action:\s*manipulation/);
   assert.match(css, /touch-action:\s*none/);
