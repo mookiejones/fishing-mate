@@ -1,26 +1,28 @@
 /*
  * Readouts look like the chart. Controls look like the signs.
  * Design language, state grammar, and layout rules: docs/ui-design.md.
- * Colors, type, and touch sizes come from theme/tokens.css.
+ * Colors, type, and touch sizes come from theme/tokens.css. Movement is in motion.css.
  */
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
-  background: var(--paper); color: var(--ink);
+  background: var(--page); color: var(--ink);
   font: 600 var(--t-text) / 1.2 var(--font);
   font-variant-numeric: tabular-nums;
   overscroll-behavior: none;
 }
 button, input, select { font: inherit; color: inherit; }
-p, dl, dd, h2, h3 { margin: 0; }
-small { font-size: 0.72em; }
+p, dl, dd, ul, h2, h3 { margin: 0; }
+ul { padding: 0; list-style: none; }
+i { font-style: normal; }
+small { font-size: max(0.72em, var(--t-min)); }
 b, strong { font-weight: 800; }
 a { color: var(--ink); text-underline-offset: 0.2em; text-decoration-thickness: 2px; }
 :focus-visible { outline: 4px solid var(--course); outline-offset: 3px; }
 
-button, .btn, .seg-btn, .theme-btn, .masthead a {
+button, .btn, .seg-btn, .theme-btn, .tab {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -34,6 +36,13 @@ button, .btn, .seg-btn, .theme-btn, .masthead a {
   -webkit-touch-callout: none;
 }
 
+/* A figure is one number in separate digits, so a changed one can move. */
+.figure { white-space: nowrap; }
+.digit { display: inline-block; white-space: pre; }
+/* A ring that leaves a control once, when the boat confirms it. Nothing at rest. */
+.ping { position: absolute; inset: 0; z-index: -1; border: 3px solid var(--on); border-radius: inherit; opacity: 0; pointer-events: none; }
+.ghost { z-index: 9; pointer-events: none; }
+
 /* ---------- Shell and masthead ---------- */
 
 .app-shell { height: 100vh; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
@@ -41,121 +50,175 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 
 .masthead {
   position: relative; z-index: 10;
-  display: flex; align-items: center; gap: 12px;
+  display: grid; grid-template: "tabs chips batt theme" 1fr / auto minmax(0, 1fr) auto auto; align-items: center; gap: 6px 10px;
   height: calc(var(--masthead-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
-  background: var(--paper); border-bottom: var(--rule) solid var(--board-line);
+  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 9px max(12px, env(safe-area-inset-left));
+  background: var(--paper); box-shadow: 0 5px 12px -5px var(--shade);
 }
-.masthead nav { display: flex; gap: 4px; }
-.masthead nav a {
+/* The edge of a chart, where the minutes are inked in turn. */
+.masthead::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 7px; pointer-events: none;
+  border-block: 1.5px solid var(--board-line);
+  background: repeating-linear-gradient(90deg, var(--board-line) 0 36px, var(--paper) 36px 72px);
+}
+
+.tabs { grid-area: tabs; position: relative; display: flex; gap: 2px; }
+.tab {
   display: inline-flex; align-items: center; min-height: var(--touch-secondary);
-  padding: 0.2em 16px 0; border-radius: 8px;
+  padding: 0.2em 10px 0; border-radius: 9px;
   font-size: var(--t-name); font-weight: 800; text-decoration: none; white-space: nowrap;
 }
-.masthead nav a.active {
-  background: var(--plate); color: var(--plate-ink);
-  box-shadow: inset 0 0 0 3px var(--plate), inset 0 0 0 5px var(--plate-line);
-}
-.brand { margin: 0 auto; padding-top: 0.2em; font-size: var(--t-name); font-weight: 900; }
 
-.status-strip { display: flex; align-items: stretch; gap: 10px; }
-.status-item { display: grid; align-content: center; border-radius: 8px; line-height: 1.12; white-space: nowrap; }
-.status-control {
-  min-width: 104px; justify-items: center; padding: 0.2em 10px 0;
-  border: var(--rule) solid transparent; font-size: var(--t-name); font-weight: 900;
+/* The chosen one's plate, with its own copy of the labels. */
+.slide { position: absolute; inset: 0; gap: inherit; pointer-events: none; }
+.slide-plate {
+  position: absolute; inset: 0 auto 0 0; gap: inherit; overflow: hidden;
+  border-radius: 9px; background: var(--plate); color: var(--plate-ink);
 }
-.status-off { border: var(--rule) dashed var(--off-line); }
-.status-on { background: var(--on); color: var(--on-ink); }
-.status-link { font-size: var(--t-cap); font-weight: 800; padding: 3px 0 0; }
-.status-link.status-alarm { padding: 3px 10px 0; }
-.status-alarm { background: var(--stop); color: var(--stop-ink); }
-.sim-badge { justify-self: start; padding: 2px 5px 0; border-radius: 3px; background: var(--course); color: var(--course-ink); font-size: var(--t-min); font-weight: 900; }
+.slide-plate::after { content: ""; position: absolute; inset: 3px; border: 2px solid var(--plate-line); border-radius: 6px; }
+.slide-faces { position: absolute; inset: 0 auto 0 0; display: flex; gap: inherit; }
 
+/* ---------- Status chips ---------- */
+
+.status-strip { display: contents; }
+.chips { grid-area: chips; display: flex; gap: 5px; min-width: 0; container-type: inline-size; }
+/* Each chip's share is fixed by the widest thing it can say, so a new value never moves its neighbors. */
+.chip {
+  --w: 34px;
+  position: relative; isolation: isolate; flex: 1 1 calc(var(--w) + 8px); min-width: 0; min-height: 46px;
+  display: grid; grid-template: "name" auto "value" auto / minmax(0, 1fr); align-content: center; gap: 1px 7px;
+  padding: 3px 5px 0; border: 2px solid var(--hair); border-radius: 9px; background: var(--paper);
+  text-align: center; line-height: 1.05; white-space: nowrap;
+}
+.chip-control { --w: 72px; }
+.chip-link { --w: 72px; }
+.chip-gps { --w: 29px; margin-left: 4px; }
+.chip-depth { --w: 50px; }
+.chip-pole { --w: 52px; }
+.chip-spot { --w: 37px; margin-left: 4px; }
+.chip-icon { grid-area: icon; display: none; width: 24px; height: 24px; align-self: center; }
+.chip-icon svg { display: block; width: 100%; height: 100%; }
+.chip-name { grid-area: name; font-size: var(--t-min); font-weight: 800; color: var(--ink-2); }
+.chip-value { grid-area: value; font-size: var(--t-text); font-weight: 900; }
+.chip-value small { margin-left: 0.2em; font-weight: 800; }
+.chip-value .pole-travel { display: inline-block; width: 16px; height: 16px; margin: 0 3px -2px 0; }
+.chip-tag { margin-left: 5px; padding: 1px 4px 0; border: 1.5px solid var(--hair); border-radius: 4px; font-weight: 900; line-height: 1; }
+.tag-sim { background: var(--course); border-color: var(--course); color: var(--course-ink); }
+.pip { display: inline-block; width: 9px; height: 9px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--on); }
+
+.chip.tone-on, .head-tag.tone-on { background: var(--on); border-color: var(--on); color: var(--on-ink); }
+.chip.tone-caution, .battery-chip.tone-caution { background: var(--caution); border-color: var(--caution-ink); color: var(--caution-ink); }
+.chip.tone-alarm, .battery-chip.tone-alarm, .head-tag.tone-alarm { background: var(--stop); border-color: var(--stop); color: var(--stop-ink); }
+.chip:not(.tone-quiet) .chip-name { color: inherit; }
+.chip.hollow, .chip-tag.hollow, .head-tag.hollow { background: none; border-style: dashed; border-color: var(--off-line); color: var(--off-ink); }
+.chip.tone-alarm .chip-tag { border-color: currentColor; color: inherit; }
+.chip.hollow .chip-name { color: var(--off-ink); }
+
+@container (min-width: 780px) {
+  .chip { grid-template: "icon name" auto "icon value" auto / auto minmax(0, 1fr); flex-basis: calc(var(--w) + 40px); padding-inline: 8px 5px; text-align: left; }
+  .chip-icon { display: block; }
+}
+
+.battery-readout { grid-area: batt; }
 .battery-chip {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: var(--touch-secondary); padding: 3px 10px 0;
-  border: var(--rule) solid var(--board-line); border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: var(--touch-secondary); padding: 3px 8px 0 10px;
+  border: 2px solid var(--board-line); border-radius: 9px;
   background: var(--paper); color: var(--ink); cursor: pointer; text-align: left;
-  font-size: var(--t-cap); font-weight: 800; line-height: 1.12; white-space: nowrap;
+  font-size: var(--t-min); font-weight: 800; line-height: 1.12; white-space: nowrap;
   touch-action: manipulation;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
-.battery-chip svg { width: 38px; height: 22px; margin-top: -3px; }
+.battery-chip svg { display: block; width: 35px; height: 20px; margin-top: -3px; }
 .battery-chip strong { font-size: var(--t-label); font-weight: 900; }
-.battery-chip.tone-caution { background: var(--caution); color: var(--caution-ink); border-color: var(--caution-ink); }
-.battery-chip.tone-alarm { background: var(--stop); color: var(--stop-ink); border-color: var(--stop); }
+.chip-chevron svg { width: 16px; height: 16px; }
 
 /* The frame is drawn over the buttons, so all of it is touch target. */
-.theme-switch, .seg { position: relative; display: flex; border-radius: 8px; overflow: hidden; }
+.theme-switch, .seg { position: relative; display: flex; border-radius: 9px; overflow: hidden; }
+.theme-switch { grid-area: theme; }
 .theme-switch::after, .seg::after {
-  content: ""; position: absolute; inset: 0; border: var(--rule) solid var(--board-line); border-radius: 8px; pointer-events: none;
+  content: ""; position: absolute; inset: 0; border: 2px solid var(--board-line); border-radius: 9px; pointer-events: none;
 }
 .theme-btn {
-  min-width: 50px; min-height: var(--touch-secondary);
+  width: 50px; min-height: var(--touch-secondary);
   display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer;
   font-size: var(--t-cap); font-weight: 900;
 }
-.theme-btn:last-child { padding: 0.2em 9px 0 6px; }
-.theme-btn + .theme-btn { border-left: 2px solid var(--board-line); }
+.theme-auto { width: 52px; padding: 0.2em 0 0; }
 .theme-btn svg { width: 25px; height: 25px; }
-.theme-btn.active, .seg-btn.active { background: var(--plate); color: var(--plate-ink); box-shadow: inset 0 0 0 3px var(--plate), inset 0 0 0 5px var(--plate-line); }
+.seg-btn.active { background: var(--plate); color: var(--plate-ink); box-shadow: inset 0 0 0 3px var(--plate), inset 0 0 0 5px var(--plate-line); }
 
 .waiting {
   height: 100%; display: grid; place-content: center; padding: 24px;
   font-size: var(--t-label); font-weight: 800; text-align: center;
 }
 
-/* ---------- Boards ---------- */
+/* ---------- Boards: chart sheets ---------- */
 
 .board {
-  min-width: 0; padding: var(--pad);
-  background: var(--paper); border: var(--rule) solid var(--board-line); border-radius: 14px;
+  position: relative; min-width: 0; padding: var(--pad);
+  background: var(--paper); border: 2px solid var(--board-line); border-radius: 14px;
+  box-shadow: 0 2px 3px var(--shade), 0 7px 16px -5px var(--shade);
 }
+/* The neatline inside a chart's border. */
+.board::after { content: ""; position: absolute; inset: 2px; border: 1px solid var(--board-line); border-radius: 10px; pointer-events: none; }
 .board-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 2px 4px 9px; }
 .board-head h2, .dock-handle h2 { font-size: var(--t-name); line-height: 1.1; font-weight: 900; }
 .motor-board .board-head { flex-direction: column; gap: 1px; }
+.head-icon { flex: none; align-self: center; width: 26px; height: 26px; margin-top: -4px; }
+.head-icon svg { display: block; width: 100%; height: 100%; }
+.head-icon + h2 { margin-right: auto; }
+.head-tag { flex: none; align-self: center; padding: 0.3em 0.5em 0.1em; border: 2px solid var(--board-line); border-radius: 6px; font-size: var(--t-min); font-weight: 900; line-height: 1; }
 .board-note { font-size: var(--t-cap); font-weight: 800; color: var(--ink-2); white-space: nowrap; }
 .board-help { margin: 0 4px 10px; font-size: var(--t-cap); color: var(--ink-2); }
 
 /* ---------- Plates: everything you press ---------- */
 
+/*
+ * --fill and --mark are what the plate is made of. --face and --face-ink are
+ * what shows now, so a press can swap them.
+ */
 .btn {
+  --fill: var(--plate); --mark: var(--plate-ink);
+  --face: var(--fill); --face-ink: var(--mark);
   position: relative; isolation: isolate;
   display: inline-flex; align-items: center; justify-content: center; gap: 12px;
-  min-width: 0; min-height: var(--touch-primary); padding: 0 14px;
-  border: var(--rule) solid var(--plate); border-radius: var(--radius);
-  background: var(--plate); color: var(--plate-ink); cursor: pointer;
+  min-width: 0; min-height: var(--touch-primary); padding: 0 17px var(--lift);
+  border: 0; border-radius: var(--radius); background: none; color: var(--face-ink); cursor: pointer;
   font-size: var(--t-name); font-weight: 800; line-height: 1;
 }
+/* The plate, its inset reflective line, and the metal edge it stands on. */
 .btn::before {
-  content: ""; position: absolute; inset: 2px; z-index: -1; pointer-events: none;
-  border: 2px solid var(--plate-line); border-radius: 7px;
+  content: ""; position: absolute; inset: 0 0 var(--lift); z-index: -1; pointer-events: none; border-radius: var(--radius);
+  background: var(--face);
+  box-shadow: inset 0 0 0 3px var(--fill), inset 0 0 0 5px var(--face), inset 0 0 0 7px var(--face-ink), 0 var(--lift) 0 var(--edge);
 }
+.btn > .ping { inset: 0 0 var(--lift); }
 /* Overpass capitals sit 0.1em above the middle of their line. */
 .btn-label { padding-top: 0.2em; }
-.btn-icon { display: inline-flex; width: 32px; height: 32px; flex: 0 0 auto; pointer-events: none; }
-.btn-icon svg { display: block; width: 100%; height: 100%; }
+.btn-icon { display: inline-grid; width: 32px; height: 32px; flex: 0 0 auto; pointer-events: none; }
+.btn-icon svg { grid-area: 1 / 1; display: block; width: 100%; height: 100%; }
 
 .plate-svg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.plate-face { fill: var(--plate); stroke: var(--plate); stroke-width: 3; }
-.plate-inset { fill: none; stroke: var(--plate-line); stroke-width: 2.4; }
-.btn.shaped { padding: 0; border: 0; border-radius: 0; background: none; }
+.plate-edge { fill: var(--edge); stroke: var(--edge); stroke-width: 3; }
+.plate-face { fill: var(--face); stroke: var(--fill); stroke-width: 3; }
+.plate-inset { fill: none; stroke: var(--face-ink); stroke-width: 2.4; }
+.btn.shaped { padding: 0 0 var(--lift); border-radius: 0; }
 .btn.shaped::before { content: none; }
 
-/* Pressed: ink and paper swap under the finger. */
-.btn:active:not(:disabled) { background: var(--plate-ink); color: var(--plate); }
-.btn.shaped:active:not(:disabled) { background: none; }
-.btn:active:not(:disabled)::before { border-color: var(--plate); }
-.btn:active:not(:disabled) .plate-face { fill: var(--plate-ink); }
-.btn:active:not(:disabled) .plate-inset { stroke: var(--plate); }
+/* Pressed: ink and paper swap under the finger, and the plate goes down onto its edge. The touch target stays put. */
+.btn:active:not(:disabled) { --face: var(--mark); --face-ink: var(--fill); }
+.btn:active:not(:disabled):not(.estop-btn)::before, .btn:active:not(:disabled):not(.estop-btn) > *, .steer-pad.held > * { transform: translateY(var(--lift)); }
+.btn:active:not(:disabled)::before { box-shadow: inset 0 0 0 3px var(--fill), inset 0 0 0 5px var(--face), inset 0 0 0 7px var(--face-ink); }
+.btn:active:not(:disabled):not(.estop-btn) .plate-edge, .steer-pad.held .plate-edge { visibility: hidden; }
 
 /* Dashed and hollow: this will not respond. Still readable, never faded. */
-.btn:disabled { background: none; color: var(--off-ink); border: var(--rule) dashed var(--off-line); cursor: not-allowed; }
-.btn.shaped:disabled { border: 0; }
-.btn:disabled::before, .btn:disabled .plate-inset { display: none; }
-.btn:disabled .plate-face { fill: none; stroke: var(--off-line); stroke-dasharray: 11 8; }
+.btn:disabled { color: var(--off-ink); cursor: not-allowed; }
+.btn:disabled::before { background: var(--paper); border: var(--rule) dashed var(--off-line); box-shadow: none; }
+.btn:disabled .plate-inset, .btn:disabled .plate-edge { display: none; }
+.btn:disabled .plate-face { fill: var(--paper); stroke: var(--off-line); stroke-dasharray: 11 8; }
 
-.btn.secondary { min-height: var(--touch-secondary); font-size: var(--t-cap); padding: 0 8px; }
+.btn.secondary { min-height: var(--touch-secondary); font-size: var(--t-cap); padding: 0 11px var(--lift); }
 
 /* ---------- Steer pads ---------- */
 
@@ -171,10 +234,6 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 .steer-pad.confirmed, .steer-pad.confirmed:active:not(:disabled) { color: var(--on-ink); }
 .steer-pad.confirmed .plate-face, .steer-pad.confirmed:active:not(:disabled) .plate-face { fill: var(--on); stroke: var(--on); }
 .steer-pad.confirmed .plate-inset, .steer-pad.confirmed:active:not(:disabled) .plate-inset { stroke: var(--on-ink); stroke-width: 5; }
-.steer-pad.confirmed .chev, .mode-steer-left .chev, .mode-steer-right .chev { animation: march 0.9s linear infinite; }
-.chev-2 { animation-delay: 0.15s !important; }
-.chev-1 { animation-delay: 0.3s !important; }
-@keyframes march { 0%, 45% { opacity: 1; } 60%, 90% { opacity: 0.25; } 100% { opacity: 1; } }
 
 /* Lights only when the boat reports the hold, not when the finger lands. */
 .steer-edge {
@@ -188,44 +247,42 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 
 .motor-board { display: flex; flex-direction: column; min-height: 0; }
 .switches { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(var(--touch-primary), 1fr); gap: var(--touch-gap); }
-.switch { justify-content: flex-start; padding: 0 0 0 14px; font-size: var(--t-label); }
+.switch { justify-content: flex-start; padding: 0 0 var(--lift) 17px; font-size: var(--t-label); }
 .switch .btn-label { flex: 1; text-align: left; white-space: nowrap; }
 .switch-state {
-  align-self: stretch; display: grid; place-items: center; width: 62px; margin: 2px 2px 2px 0; padding-top: 0.2em;
-  border-radius: 0 7px 7px 0; font-size: var(--t-text); font-weight: 600;
+  align-self: stretch; display: grid; place-items: center; width: 62px; margin: 5px 5px 5px 0; padding-top: 0.2em;
+  border-radius: 0 5px 5px 0; font-size: var(--t-text); font-weight: 600;
 }
-.switch.engaged { background: var(--on); border-color: var(--on); color: var(--on-ink); }
-.switch.engaged::before { border-color: var(--on-ink); }
+.switch-state > span { display: block; }
+.switch:not(.engaged):not(:disabled) .switch-state { box-shadow: inset 2px 0 0 var(--edge); }
+.switch.engaged { --fill: var(--on); --mark: var(--on-ink); }
 .switch.engaged .switch-state { background: var(--on-ink); color: var(--on); font-size: var(--t-label); font-weight: 900; }
 .switch:active:not(:disabled) .switch-state { background: none; color: inherit; }
 /* Running, but not controllable from here: the state stays solid, the control goes hollow. */
-.switch.engaged:disabled { background: none; border: var(--rule) dashed var(--on); color: var(--ink); }
+.switch.engaged:disabled { color: var(--ink); }
+.switch.engaged:disabled::before { border-color: var(--on); }
 .switch.engaged:disabled .switch-state { background: var(--on); color: var(--on-ink); }
-.switch.engaged .prop-blades { transform-origin: 12px 12px; animation: spin 1.6s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 .speed-row { display: grid; grid-template-columns: minmax(0, 1fr) 78px minmax(0, 1fr); gap: 8px; margin-top: var(--touch-gap); }
-.speed-btn { flex-direction: column; gap: 3px; min-height: 74px; padding: 0 4px; font-size: var(--t-cap); white-space: nowrap; }
+.speed-btn { flex-direction: column; gap: 3px; min-height: 74px; padding: 0 4px var(--lift); font-size: var(--t-cap); white-space: nowrap; }
 .speed-btn .btn-icon { width: 30px; height: 30px; }
-.speed-readout { display: grid; align-content: center; justify-items: stretch; gap: 1px; text-align: center; }
+.speed-readout { display: grid; align-content: center; justify-items: stretch; gap: 2px; text-align: center; }
 .speed-readout strong { font-size: var(--t-figure); font-weight: 900; line-height: 1; padding-top: 0.14em; letter-spacing: -0.02em; }
-.speed-scale { display: block; height: 11px; border: 2px solid var(--ink); border-radius: 3px; overflow: hidden; }
-.speed-scale i { display: block; height: 100%; background: var(--ink); }
+.speed-scale { position: relative; display: block; height: 14px; border: 2px solid var(--ink); border-radius: 4px; background: var(--paper); overflow: hidden; }
+.speed-scale i { position: absolute; inset: 0; background: var(--ink); }
+.speed-scale::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--paper) 0 1px, transparent 1px calc(10% - 1px), var(--paper) calc(10% - 1px) 10%); }
 .speed-readout.running .speed-scale i { background: var(--on); }
 
 /* ---------- Arm and E-Stop ---------- */
 
 .helm-safety-bar { display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr); gap: var(--gap); }
-.arm-btn { flex-direction: column; gap: 9px; padding: 0 8px; font-size: min(var(--t-sign), 2.9vw); font-weight: 900; }
+.arm-btn { flex-direction: column; gap: 9px; padding: 0 8px var(--lift); font-size: min(var(--t-sign), 2.9vw); font-weight: 900; }
 .arm-btn .btn-label { width: min-content; padding-top: 0.12em; text-align: center; line-height: 1; }
-.arm-state { padding: 0.36em 0.6em 0.16em; border: 2px solid currentColor; border-radius: 5px; font-size: var(--t-text); font-weight: 800; white-space: nowrap; }
+.arm-state { padding: 0.36em 0.6em 0.16em; border: 2px solid currentColor; border-radius: 6px; font-size: var(--t-text); font-weight: 800; white-space: nowrap; }
 .arm-btn.armed .arm-state { background: var(--on); color: var(--on-ink); }
-.estop-btn { color: var(--stop-ink); font-size: clamp(30px, 4.4vw, 52px); font-weight: 900; letter-spacing: -0.01em; }
-.estop-btn .plate-face { fill: var(--stop); stroke: var(--stop); }
-.estop-btn .plate-inset { stroke: var(--stop-ink); stroke-width: 4; }
-.estop-btn:active:not(:disabled) { color: var(--stop); }
-.estop-btn:active:not(:disabled) .plate-face { fill: var(--stop-ink); }
-.estop-btn:active:not(:disabled) .plate-inset { stroke: var(--stop); }
+/* E-Stop is the one plate that does not move, even when it is pressed. */
+.estop-btn { --fill: var(--stop); --mark: var(--stop-ink); font-size: clamp(30px, 4.4vw, 52px); font-weight: 900; letter-spacing: -0.01em; }
+.estop-btn .plate-inset { stroke-width: 4; }
 
 /* ---------- Annunciator ---------- */
 
@@ -236,75 +293,101 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 .mode, .alert {
   display: flex; align-items: center; gap: 14px; min-width: 0; padding: 6px 14px;
   border: var(--rule) solid var(--board-line); border-radius: var(--radius); background: var(--paper);
+  box-shadow: 0 2px 3px var(--shade);
 }
-.alert-icon { flex: 0 0 auto; display: inline-flex; width: 42px; height: 42px; }
-.alert-icon svg { width: 100%; height: 100%; }
+.alert-icon { flex: 0 0 auto; display: inline-grid; width: 42px; height: 42px; }
+.alert-icon svg { grid-area: 1 / 1; width: 100%; height: 100%; }
 .mode p, .alert p { flex: 1; min-width: 0; font-size: var(--t-text); line-height: 1.14; }
 .mode strong, .alert strong { display: block; padding-top: 0.14em; font-size: var(--t-sign); font-weight: 900; line-height: 1; }
+/* The symbol on its own reversed tile, like the numeral panel on a day mark. */
+.annunciator-main .mode, .annunciator-main .alert { padding-left: 9px; }
+.annunciator-main .alert-icon { box-sizing: content-box; width: 40px; height: 40px; padding: 10px; border-radius: 6px; background: var(--ink); color: var(--paper); }
 
 /* Clear E-Stop needs the width more than the icon does. */
 @container (max-width: 560px) {
   .alert:has(.clear-btn) .alert-icon { display: none; }
+  .annunciator-main .alert:has(.clear-btn) { padding-left: 14px; }
 }
 
 .mode-passive { border: var(--rule) dashed var(--off-line); }
+.annunciator-main .mode-passive .alert-icon { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--off-line); }
 .mode-running, .mode-steer-left, .mode-steer-right { background: var(--on); border-color: var(--on); color: var(--on-ink); }
 .mode-steer-stopped { background: var(--caution); border-color: var(--caution-ink); color: var(--caution-ink); }
-.mode-running .prop-blades { transform-origin: 12px 12px; animation: spin 1.6s linear infinite; }
-.mode-steer-left .alert-icon, .mode-steer-right .alert-icon, .mode-turning-left .alert-icon, .mode-turning-right .alert-icon { width: 60px; height: 36px; }
+.annunciator-main .mode-running .alert-icon, .annunciator-main .mode-steer-left .alert-icon, .annunciator-main .mode-steer-right .alert-icon { background: var(--on-ink); color: var(--on); }
+.annunciator-main .mode-steer-stopped .alert-icon { background: var(--caution-ink); color: var(--caution); }
+.annunciator-main .mode:is(.mode-steer-left, .mode-steer-right, .mode-turning-left, .mode-turning-right) .alert-icon { width: 60px; height: 36px; padding-block: 12px; }
 .mode-steer-right, .mode-turning-right { flex-direction: row-reverse; text-align: right; }
+.annunciator-main .mode-steer-right, .annunciator-main .mode-turning-right { padding: 6px 9px 6px 14px; }
 
 .alert-caution { background: var(--caution); border-color: var(--caution-ink); color: var(--caution-ink); }
-.alert-alarm { background: var(--stop); border-color: var(--stop); color: var(--stop-ink); animation: alarm-in 0.44s steps(1) 3; }
-@keyframes alarm-in { 50% { background: var(--stop-ink); color: var(--stop); } }
+.alert-alarm { background: var(--stop); border-color: var(--stop); color: var(--stop-ink); }
+.annunciator-main .alert-alarm .alert-icon { background: var(--stop-ink); color: var(--stop); }
 
 .annunciator-side .alert { gap: 11px; min-height: 48px; padding: 4px 12px; }
 .annunciator-side .alert-icon { width: 30px; height: 30px; }
 .annunciator-side .alert p { font-weight: 800; line-height: 1.1; padding-top: 0.12em; }
 .annunciator-side .alert strong { display: inline; margin-right: 0.4em; font-size: var(--t-label); }
 
-.clear-btn, .dismiss-btn { min-height: var(--touch-primary); font-size: var(--t-name); background: var(--stop-ink); color: var(--stop); border-color: var(--stop-ink); }
-.clear-btn::before { border-color: var(--stop); }
-.dismiss-btn { min-height: var(--touch-secondary); min-width: 64px; margin: 2px -6px 2px 0; background: var(--plate); color: var(--plate-ink); border-color: var(--plate); }
+.clear-btn, .dismiss-btn { min-height: var(--touch-primary); font-size: var(--t-name); }
+.clear-btn { --fill: var(--stop-ink); --mark: var(--stop); }
+.dismiss-btn { min-height: var(--touch-secondary); min-width: 64px; margin: 2px -6px 2px 0; }
 
 /* ---------- Instrument ---------- */
 
-.instrument { position: relative; flex: 1; min-width: 0; min-height: 0; container-type: size; }
-.rose { position: absolute; left: 50%; bottom: 0; height: min(100cqh, 100cqw - 96px); aspect-ratio: 412 / 418; transform: translateX(-50%); overflow: visible; }
+.instrument { flex: 1; min-height: 0; padding: 8px 10px 9px; }
+.dial { position: relative; height: 100%; container-type: size; }
+/* The disc, and its layers. 206 and 418 are the drawing's center and height: see BoatInstrument.tsx. */
+.rose {
+  --disc: min(100cqh, 100cqw - 92px);
+  position: absolute; bottom: 0; left: calc(50% - var(--disc) * 206 / 418);
+  width: calc(var(--disc) * 412 / 418); height: var(--disc);
+}
+.sheet { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .rose-water { fill: var(--water); }
+.rose-shallow { fill: var(--water-lite); stroke: var(--water-line); stroke-width: 1.2; }
+.rose-rhumbs { fill: none; stroke: var(--water-line); stroke-width: 1; }
+.star-light { fill: var(--paper); stroke: var(--water-line); stroke-width: 1.4; stroke-linejoin: round; }
+.star-dark { fill: var(--water-line); stroke: var(--water-line); stroke-width: 1.4; stroke-linejoin: round; }
 .rose-edge { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .rose-border { fill: var(--ink); }
+.rose-ticks { fill: none; stroke: var(--ink); stroke-width: 1.8; }
 .rose text { fill: var(--ink); font-family: var(--font); }
-.rose-degree { font-size: 19.5px; font-weight: 800; }
+.rose-degree { font-size: 19px; font-weight: 800; }
 .rose-cardinal { font-size: 30px; font-weight: 900; }
-.rose-turn, .plan-motor { transition: transform 0.24s linear; }
-.rose-lubber { fill: var(--ink); stroke: var(--paper); stroke-width: 3; }
-.rose-lubber.locked { fill: var(--on); }
-.rose-cog path { fill: var(--course); stroke: var(--paper); stroke-width: 2.5; stroke-linejoin: round; }
-.rose-wind path, .rose-current path { fill: var(--ink); }
-.flow-line { fill: none !important; stroke: var(--ink); stroke-width: 2.8; }
+.lubber { fill: var(--ink); stroke: var(--paper); stroke-width: 3; }
+.lubber-rails { fill: none; stroke: var(--on); stroke-width: 6; }
+.locked .lubber { fill: var(--on); }
+.cog-line { fill: none; stroke: var(--course); stroke-width: 3.5; }
+.cog-head { fill: var(--course); stroke: var(--paper); stroke-width: 2.5; stroke-linejoin: round; }
+.flow-puck { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+.flow-head { fill: var(--ink); }
+.flow-line { fill: none; stroke: var(--ink); stroke-width: 2.8; }
 
+.plan-shade { fill: var(--water-line); }
 .plan-hull { fill: var(--paper); stroke: var(--ink); stroke-width: 3.5; stroke-linejoin: round; }
-.plan-line { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.plan-deck { fill: var(--deck); stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
+.plan-line { fill: none; stroke: var(--ink); stroke-width: 1.2; }
+.plan-seam { fill: none; stroke: var(--ink-2); stroke-width: 0.9; }
+.plan-fitting { fill: var(--paper); stroke: var(--ink); stroke-width: 1.8; }
 .plan-solid { fill: var(--ink); }
+.plan-glass { fill: none; stroke: var(--paper); stroke-width: 1.8; }
 .motor-body { fill: var(--ink); stroke: var(--paper); stroke-width: 2.5; }
 .plan-motor.running .motor-body { fill: var(--on); }
 .plan-motor.unknown .motor-body, .plan-motor.stowed .motor-body { fill: var(--paper); stroke: var(--ink); stroke-dasharray: 5 3; }
-.pull { fill: none; stroke: var(--on); stroke-width: 6; animation: pull 1.2s linear infinite; }
-.pull-1 { animation-delay: 0.2s; }
-.pull-2 { animation-delay: 0.4s; }
-@keyframes pull { 0%, 50% { opacity: 1; } 70%, 90% { opacity: 0.2; } 100% { opacity: 1; } }
+.pull { position: absolute; left: 0; width: 100%; overflow: visible; }
+.pull path { fill: none; stroke: var(--on); stroke-width: 6; }
 .pole-base { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
-.pole-arm { fill: none; stroke: var(--ink); stroke-width: 7; }
-.pole-spike { fill: var(--caution); stroke: var(--caution-ink); stroke-width: 4; }
-.plan-hold circle, .plan-hold path { fill: none; stroke: var(--on); stroke-width: 5; }
+.pole-reach { fill: none; stroke: var(--ink); stroke-width: 7; }
+.pole-foot { fill: var(--caution); stroke: var(--caution-ink); stroke-width: 4; }
+.hold-ring circle, .hold-ring path { fill: none; stroke: var(--on); stroke-width: 5; }
+.hold-ring .hold-casing { stroke: var(--paper); stroke-width: 9; }
 
 .read-label { display: block; font-size: var(--t-text); font-weight: 800; color: var(--ink-2); }
-.read-hero { position: absolute; top: 0; z-index: 1; }
+.read-hero { position: absolute; top: 0; }
 .read-hero strong { display: block; margin-top: 2px; font-size: var(--t-hero); font-weight: 900; line-height: 0.86; letter-spacing: -0.03em; }
 .read-hdg { left: 2px; }
 .read-sog { right: 2px; text-align: right; }
-.read-list { position: absolute; bottom: 0; z-index: 1; display: grid; gap: 7px; }
+.read-list { position: absolute; bottom: 0; display: grid; gap: 7px; }
 .read-left { left: 2px; }
 .read-right { right: 2px; text-align: right; }
 .read-list dt { font-size: var(--t-cap); font-weight: 800; color: var(--ink-2); line-height: 1; }
@@ -312,7 +395,7 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 .read-list dd { font-size: var(--t-label); font-weight: 800; line-height: 1; white-space: nowrap; }
 .read-depth dd { font-size: var(--t-sign); font-weight: 900; line-height: 0.95; letter-spacing: -0.02em; }
 .read-fix dd { font-size: var(--t-text); font-weight: 600; }
-@container (min-width: 680px) {
+@container (min-width: 656px) {
   .read-list { gap: 10px; }
   .read-list dt { font-size: var(--t-text); }
   .read-list dd { font-size: var(--t-sign); }
@@ -320,30 +403,38 @@ main { min-width: 0; min-height: 0; overflow: auto; }
   .read-fix dd { font-size: var(--t-name); }
 }
 /* Squeezed by alerts: lists run across, then the fix gives way. HDG and SOG never do. */
-@container (max-height: 300px) and (min-width: 680px) {
+@container (max-height: 279px) and (min-width: 656px) {
   .read-list { grid-auto-flow: column; align-items: end; gap: 16px; }
   .read-list dd { font-size: var(--t-label); }
   .read-depth dd { font-size: var(--t-sign); }
   .read-fix dd { font-size: var(--t-text); line-height: 22px; }
 }
-@container (max-height: 235px) and (max-width: 679px) {
+@container (max-height: 214px) and (max-width: 655px) {
   .read-fix { display: none; }
 }
-@container (max-height: 155px) and (max-width: 679px) {
+@container (max-height: 134px) and (max-width: 655px) {
   .read-list { display: none; }
 }
-@container (max-height: 175px) and (min-width: 680px) {
+@container (max-height: 154px) and (min-width: 656px) {
   .read-hero strong { font-size: var(--t-figure); }
 }
-@container (max-height: 110px) {
+@container (max-height: 89px) {
   .read-hero strong { font-size: var(--t-figure); }
   .read-list { display: none; }
 }
-@container (max-height: 70px) {
+@container (max-height: 49px) {
   .rose, .read-hero { display: none; }
 }
+/* A small card gets bigger numbers, so they stay at 14px in a Safari window. */
+@container (max-height: 308px) {
+  .rose-degree { font-size: 22px; }
+}
 @container (max-width: 430px) {
-  .rose { bottom: 84px; height: min(100cqh - 104px, 100cqw - 80px); }
+  .rose { --disc: min(100cqh, 100cqw - 132px); }
+  .rose-degree { font-size: 22px; }
+}
+@container (max-width: 406px) {
+  .rose { --disc: min(100cqh - 104px, 100cqw - 76px); bottom: 84px; }
   .read-list { grid-template-columns: auto auto; align-items: end; gap: 7px 14px; }
   .read-right { justify-items: end; }
   .read-list dd { font-size: var(--t-name); }
@@ -355,35 +446,67 @@ main { min-width: 0; min-height: 0; overflow: auto; }
   clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); vertical-align: -1px;
 }
 
-/* Hollow and dashed: the last known value, not the current one. Nothing here may move. */
+/*
+ * Hollow and dashed: the last known value, not the current one. Nothing here
+ * may move; motion.css stops everything under .not-live.
+ */
 .not-live .read-hero strong, .not-live .read-list dd, .not-live .speed-readout strong, .not-live .hud-top dd, .hud-top .not-live dd,
-.not-live .pole-state, .not-live .pole-angle, .not-live .battery-chip strong, .battery-grid.not-live dd,
-.reading-stale strong, .reading-stale dd, .hud-top .reading-stale dd, .pole-graphic.reading-stale .pole-state, .pole-graphic.reading-stale .pole-angle {
+.not-live .pole-state, .not-live .pole-angle, .not-live .battery-chip strong, .battery-body.not-live dd {
   color: transparent; -webkit-text-stroke: 1.6px var(--ink);
 }
-.reading-stale dd, .hud-top .reading-stale dd, .pole-graphic.reading-stale .pole-state, .pole-graphic.reading-stale .pole-angle {
-  -webkit-text-stroke-width: 0.9px;
-}
-.reading-stale, .pole-graphic.reading-stale .pole-state {
-  outline: 2px dashed var(--off-line); outline-offset: 3px;
-}
-.not-live .read-list dd, .not-live .hud-top dd, .hud-top .not-live dd, .not-live .pole-state, .not-live .battery-chip strong, .battery-grid.not-live dd { -webkit-text-stroke-width: 0.9px; }
+.not-live .read-list dd, .not-live .hud-top dd, .hud-top .not-live dd, .not-live .pole-state, .not-live .battery-chip strong, .battery-body.not-live dd { -webkit-text-stroke-width: 0.9px; }
 .not-live .battery-chip:not(.tone-ok) strong { -webkit-text-stroke-color: currentColor; color: inherit; }
-.not-live .pole-graphic .pole-state { background: none; border-style: dashed; }
-.not-live .status-on, .not-live .arm-btn.armed .arm-state { background: none; border-style: dashed; border-color: currentColor; }
-.not-live .status-on { color: var(--ink); }
-.not-live .arm-btn.armed .arm-state { color: inherit; }
+.not-live .battery-chip.tone-ok > span { color: var(--off-ink); }
+.not-live .pole-graphic .pole-state, .pole-graphic.reading-stale .pole-state { background: none; border-style: dashed; border-color: var(--off-line); }
+/* No source, so not even a last value: a dash in a dashed frame, where the figure would be. */
+.read-hero.reading-stale strong, .read-list .reading-stale dd, .hud-top .reading-stale dd,
+.pole-graphic.reading-stale .pole-state, .pole-graphic.reading-stale .pole-angle {
+  color: var(--off-ink); -webkit-text-stroke: 0;
+}
+.read-hero.reading-stale strong, .read-list .reading-stale dd, .hud-top .reading-stale dd {
+  width: fit-content; min-width: 2.6em; border: 2px dashed var(--off-line); border-radius: 6px; text-align: center;
+}
+.read-hero.reading-stale strong { min-width: 1.7em; padding-top: 0.06em; }
+.read-right .reading-stale dd, .read-sog.reading-stale strong { margin-left: auto; }
+.reading-stale dt, .reading-stale .read-label { color: var(--off-ink); }
+.not-live .arm-btn.armed .arm-state { background: none; border-style: dashed; border-color: currentColor; color: inherit; }
 .not-live .speed-readout .speed-scale i { background: none; border-right: 3px solid var(--ink); }
-.not-live .switch.engaged { background: var(--plate); border-color: var(--plate); color: var(--plate-ink); }
-.not-live .switch.engaged::before { border-color: var(--plate-line); }
-.not-live .switch.engaged .switch-state { background: none; color: inherit; border: 2px dashed currentColor; }
-.not-live .switch.engaged:disabled { background: none; border-color: var(--off-line); color: var(--ink); }
+.not-live .speed-scale::after { content: none; }
+.not-live .switch.engaged { --fill: var(--plate); --mark: var(--plate-ink); }
+.not-live .switch.engaged .switch-state { background: none; color: inherit; border: 2px dashed currentColor; box-shadow: none; }
+.not-live .switch.engaged:disabled { color: var(--ink); }
+.not-live .switch.engaged:disabled::before { border-color: var(--off-line); }
 .not-live .steer-pad.confirmed { color: var(--ink); }
 .not-live .steer-pad.confirmed .plate-face { fill: var(--paper); stroke: var(--on); }
 .not-live .steer-pad.confirmed .plate-inset { stroke: var(--on); }
 .not-live .steer-edge { display: none; }
 .not-live .pole-note, .not-live .board-note { visibility: hidden; }
-.not-live .prop-blades, .not-live .pole-travel, .not-live .chev { animation: none !important; }
+
+/* The picture is a reading too. With no heading the disc is an empty dashed ring; frozen, it is an outline. */
+.not-live .rose-water { fill: none; }
+.not-live .rose-shallow, .not-live .rose-rhumbs, .not-live .star-light, .not-live .star-dark, .not-live .cog-line { display: none; }
+.not-live .rose-edge, .rose-blank .rose-edge { stroke: var(--off-line); stroke-dasharray: 11 8; }
+.not-live .rose-border { fill: none; stroke: var(--off-line); stroke-width: 1.5; }
+.not-live .rose-ticks { stroke: var(--off-line); }
+.not-live .rose text { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.2; }
+.not-live .cog-head { fill: var(--paper); stroke: var(--course); stroke-dasharray: 5 3; }
+.not-live .flow-puck { stroke: var(--off-line); stroke-dasharray: 5 3; }
+.not-live .flow-head { fill: none; stroke: var(--off-ink); stroke-width: 1.4; }
+.not-live .flow-line { stroke: var(--off-ink); stroke-width: 1.6; }
+.not-live .lubber { fill: var(--paper); stroke: var(--ink-2); stroke-width: 2; stroke-dasharray: 5 3; }
+.not-live .plan-shade { display: none; }
+.not-live .plan-deck { fill: var(--paper); }
+.not-live .plan-hull { stroke-dasharray: 9 5; }
+.not-live .plan-solid { fill: var(--paper); stroke: var(--ink); stroke-width: 1.4; }
+.not-live .plan-glass { stroke: var(--ink); stroke-width: 1; }
+.not-live .pole-reach { stroke-dasharray: 5 3; }
+.not-live .pole-foot { fill: var(--paper); stroke-dasharray: 5 3; }
+.not-live .hold-ring circle, .not-live .hold-ring path { stroke-dasharray: 8 6; }
+.not-live .hold-casing { display: none; }
+.not-live .pole-arm, .not-live .pole-spike { fill: var(--paper); stroke: var(--ink); stroke-width: 2.4; stroke-dasharray: 8 5; }
+.not-live .pole-carrier { fill: var(--paper); stroke: var(--ink); stroke-width: 2.4; }
+.not-live .pole-sweep { display: none; }
+.not-live .pole-track { stroke-dasharray: 8 6; }
 
 /* ---------- Power-Pole ---------- */
 
@@ -394,55 +517,84 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 .pole-btn .btn-icon, .pole-btn .btn-label { position: relative; top: 5px; }
 .pole-btn:last-child .btn-icon, .pole-btn:last-child .btn-label { top: -5px; }
 .pole-btn .btn-icon { width: 34px; height: 34px; }
-.override-btn { min-height: var(--touch-primary); background: var(--caution); color: var(--caution-ink); border-color: var(--caution-ink); font-size: var(--t-text); }
-.override-btn::before { border-color: var(--caution-ink); }
-/* The rest of the board is the view from port: sky, water, bottom, edge to edge. */
-.pole-graphic { position: relative; container-type: size; flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); border-radius: 0 0 11px 11px; overflow: hidden; }
-.pole-graphic > svg { position: absolute; left: 0; bottom: 0; width: 100%; height: max(100%, 190px); overflow: visible; }
+.override-btn { --fill: var(--caution); --mark: var(--caution-ink); min-height: var(--touch-primary); font-size: var(--t-text); }
+/* The rest of the board is the view from port: sky, water, bottom, out to the neatline. */
+.pole-graphic { position: relative; container-type: size; flex: 1; min-height: 0; margin: 0 calc(3px - var(--pad)) calc(3px - var(--pad)); border-radius: 0 0 9px 9px; overflow: hidden; }
+.pole-rig { position: absolute; left: 0; bottom: 0; height: min(max(100cqh, 190px), 2.05 * (100cqw - 120px)); aspect-ratio: 186 / 405; }
 .pole-water { fill: var(--water); }
-.pole-surface { fill: none; stroke: var(--ink); stroke-width: 4; }
+.pole-surface { fill: none; stroke: var(--ink); stroke-width: 3; }
 .pole-bottom { fill: var(--bottom); }
+.pole-sand { fill: none; stroke: var(--ink); stroke-width: 3; }
+.pole-grains { fill: none; stroke: var(--grain); stroke-width: 4; stroke-linecap: round; }
 .pole-hull { fill: var(--paper); stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
-.pole-bracket { fill: var(--ink); }
-.pole-arms { stroke: var(--ink); stroke-width: 9; stroke-linecap: round; }
-.pole-spikeline { stroke: var(--ink); stroke-width: 9; }
+.pole-stripe { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.pole-bracket, .pole-arm, .pole-carrier, .pole-spike { fill: var(--ink); }
+/* A quarter of a dial. The arm is its needle, and the swept part fills behind it. */
+.pole-track, .pole-ticks { fill: none; stroke: var(--ink-2); stroke-width: 2.5; }
+.sweep-edge { fill: none; stroke: var(--caution-ink); stroke-width: 11; }
+.sweep-fill { fill: none; stroke: var(--caution); stroke-width: 6; }
 .pole-read { position: absolute; right: 12px; bottom: 34%; display: grid; gap: 5px; justify-items: end; text-align: right; }
 .pole-state { padding: 0.24em 0 0; font-size: var(--t-label); font-weight: 900; line-height: 1; }
-.pole-angle { display: flex; align-items: center; gap: 8px; font-size: var(--t-figure); font-weight: 900; line-height: 1; padding-top: 0.12em; }
+.pole-angle { display: flex; align-items: center; gap: 8px; font-size: var(--t-figure); font-weight: 900; line-height: 1; padding-top: 0.12em; letter-spacing: -0.02em; }
 .pole-note { font-size: var(--t-cap); font-weight: 800; }
 @container (max-height: 175px) {
   .pole-read { top: 2px; bottom: auto; grid-template-columns: auto auto; align-items: center; column-gap: 12px; }
   .pole-angle { font-size: var(--t-sign); }
   .pole-note { display: none; }
 }
-.pole-travel { width: 34px; height: 34px; margin-top: -0.2em; animation: pull 0.9s linear infinite; }
-.pole-travel svg { width: 100%; height: 100%; }
-.pole-deploying .pole-state, .pole-stowing .pole-state, .pole-deployed .pole-state {
+.pole-travel { display: block; width: 34px; height: 34px; margin-top: -0.2em; }
+.pole-travel svg { display: block; width: 100%; height: 100%; }
+.pole-deploying .pole-state, .pole-stowing .pole-state, .pole-deployed .pole-state, .reading-stale .pole-state {
   padding: 0.3em 0.4em 0.1em; background: var(--caution); color: var(--caution-ink); border: 2px solid var(--caution-ink); border-radius: 5px;
 }
 
 /* ---------- Battery panel: opens over the instrument, never over a control ---------- */
 
 .battery-panel {
-  position: fixed; z-index: 9; left: 50%; transform: translateX(-50%);
+  position: fixed; z-index: 9; inset-inline: 0; margin-inline: auto;
   top: calc(var(--masthead-h) + env(safe-area-inset-top) + var(--panel-drop, 0px) + var(--alert-h) + 26px);
   width: min(548px, 100vw - 24px); max-height: calc(100dvh - var(--masthead-h) - var(--panel-drop, 0px) - var(--alert-h) - 130px); overflow: auto;
+  box-shadow: 0 3px 6px var(--shade), 0 14px 30px -6px var(--shade);
 }
 .battery-close { min-height: var(--touch-secondary); min-width: 96px; font-size: var(--t-text); touch-action: manipulation; }
-.battery-panel .board-head { align-items: center; }
-.battery-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px 10px; }
-.battery-grid > div { padding: 7px 4px 5px; border-top: 2px solid var(--hair); }
-.battery-grid dt { font-size: var(--t-cap); font-weight: 800; color: var(--ink-2); line-height: 1.1; }
-.battery-grid dd { font-size: var(--t-text); font-weight: 800; line-height: 1.2; white-space: nowrap; }
-.battery-wide { grid-column: span 2; }
-.battery-soc { grid-row: span 2; }
-.battery-soc dd { font-size: var(--t-figure); font-weight: 900; letter-spacing: -0.03em; }
+.battery-panel .board-head { align-items: center; margin-bottom: 4px; }
+.battery-panel .head-icon { width: 36px; height: 21px; margin-top: -2px; }
+.battery-body { display: grid; grid-template: "ring now" auto "health health" auto / 160px minmax(0, 1fr); align-items: center; column-gap: 16px; }
+.battery-body dt { font-size: var(--t-cap); font-weight: 800; color: var(--ink-2); line-height: 1.1; }
+.battery-body dd { line-height: 1.2; white-space: nowrap; }
+.battery-body dd small { font-weight: 800; }
+
+.charge-ring { grid-area: ring; position: relative; }
+.charge-ring > svg { display: block; width: 100%; aspect-ratio: 1; }
+.charge-ring dl { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.charge-ring dd { font-size: var(--t-figure); font-weight: 900; line-height: 0.95; letter-spacing: -0.03em; }
+.ring-track { fill: none; stroke: var(--hair); stroke-width: 11; }
+.ring-level { fill: none; stroke: var(--ink); stroke-width: 11; }
+.tone-caution .ring-level { stroke: var(--caution); }
+.tone-alarm .ring-level { stroke: var(--stop); }
+/* Caution is an outline at night, and a ring cannot be outlined, so the level stays red. */
+[data-theme="night"] .tone-caution .ring-level { stroke: var(--ink); }
+.mark-low { fill: var(--caution); stroke: var(--caution-ink); stroke-width: 1.4; stroke-linejoin: round; }
+.mark-critical { fill: var(--stop); stroke: var(--stop); stroke-width: 1.4; stroke-linejoin: round; }
+.battery-body.not-live .ring-level { stroke: var(--ink-2); }
+.ring-hollow { fill: none; stroke: var(--paper); stroke-width: 7; }
+
+.battery-now { grid-area: now; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; margin-right: 4px; }
+.battery-now > div { padding: 9px 0 7px; }
+.battery-now > div:nth-child(n + 4) { border-top: 2px solid var(--hair); }
+.battery-now dd { font-size: var(--t-name); font-weight: 900; }
+.battery-now > div:last-child dd { font-size: var(--t-cap); line-height: 1.6; }
+.battery-health { grid-area: health; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 22px; margin: 0 4px; padding: 9px 0 8px; border-top: 2px solid var(--hair); }
+.battery-health dd { font-size: var(--t-text); font-weight: 800; }
+.battery-source { display: flex; justify-content: space-between; gap: 14px; margin: 0 4px; padding: 9px 0 1px; border-top: 2px solid var(--hair); font-size: var(--t-cap); font-weight: 800; color: var(--ink-2); }
+.battery-source b { margin-left: 0.3em; font-weight: 900; color: var(--ink); }
 @media (min-width: 700px) and (min-height: 800px) and (max-aspect-ratio: 1/1) {
-  .battery-panel { width: min(760px, 100vw - 24px); }
-  .battery-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .battery-panel { width: auto; margin-inline: 12px; }
+  .battery-body { grid-template-columns: 176px minmax(0, 1fr); column-gap: 28px; }
 }
 
 .banner { margin: 0 0 10px; padding: 10px 12px 7px; border: var(--rule) solid var(--ink); border-radius: 8px; font-size: var(--t-text); font-weight: 800; }
+.banner svg { width: 20px; height: 20px; margin: -4px 8px -3px 0; }
 .banner-alarm { background: var(--stop); color: var(--stop-ink); border-color: var(--stop); }
 .banner-caution { background: var(--caution); color: var(--caution-ink); border-color: var(--caution-ink); }
 .banner-ok { background: var(--on); color: var(--on-ink); border-color: var(--on); }
@@ -452,7 +604,7 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 .field { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 10px; margin: 0 4px 10px; font-weight: 800; }
 input:not([type="range"]), select {
   width: 100%; min-width: 0; min-height: var(--touch-secondary); padding: 0.2em 12px 0;
-  border: var(--rule) solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 9px; background: var(--paper); color: var(--ink);
   font-size: var(--t-text); font-weight: 600;
 }
 input::placeholder { color: var(--off-ink); opacity: 1; }
@@ -462,19 +614,21 @@ select {
   background-size: 9px 9px; background-position: right 23px center, right 14px center; background-repeat: no-repeat;
 }
 
+/* The track is filled up to the thumb. --at is 0 to 1, from TouchSlider. */
 input[type="range"] {
+  --filled: linear-gradient(var(--ink-2), var(--ink-2)) 0 0 / calc(var(--at, 0) * 100%) 100% no-repeat;
   -webkit-appearance: none; appearance: none;
   display: block; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer;
 }
-input[type="range"]::-webkit-slider-runnable-track { height: 12px; border: var(--rule) solid var(--ink); border-radius: 4px; background: var(--paper); }
+input[type="range"]::-webkit-slider-runnable-track { height: 12px; border: 2px solid var(--ink); border-radius: 6px; background: var(--filled), var(--paper); }
 input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none; width: var(--touch-thumb); height: var(--touch-thumb); margin-top: calc((6px - var(--touch-thumb)) / 2);
-  border: 2px solid var(--plate-line); border-radius: 8px; background: var(--plate); box-shadow: 0 0 0 3px var(--plate);
+  -webkit-appearance: none; width: var(--touch-thumb); height: var(--touch-thumb); margin-top: calc((8px - var(--touch-thumb)) / 2);
+  border: 2px solid var(--plate-line); border-radius: 8px; background: var(--plate); box-shadow: 0 0 0 3px var(--plate), 0 6px 0 var(--edge);
 }
-input[type="range"]::-moz-range-track { height: 6px; border: var(--rule) solid var(--ink); border-radius: 4px; background: var(--paper); }
+input[type="range"]::-moz-range-track { height: 8px; border: 2px solid var(--ink); border-radius: 6px; background: var(--filled), var(--paper); }
 input[type="range"]::-moz-range-thumb {
   width: calc(var(--touch-thumb) - 4px); height: calc(var(--touch-thumb) - 4px);
-  border: 2px solid var(--plate-line); border-radius: 8px; background: var(--plate); box-shadow: 0 0 0 3px var(--plate);
+  border: 2px solid var(--plate-line); border-radius: 8px; background: var(--plate); box-shadow: 0 0 0 3px var(--plate), 0 6px 0 var(--edge);
 }
 .touch-slider { display: block; font-size: var(--t-cap); font-weight: 800; }
 .touch-slider > span { display: flex; justify-content: space-between; gap: 8px; padding: 0 2px; }
@@ -516,10 +670,11 @@ input[type="range"]::-moz-range-thumb {
   .helm .steer-pad { gap: 11px; }
   .helm .steer-pad .btn-icon { width: 65px; height: 39px; }
   .helm .switches { grid-template-columns: 1fr 1fr; grid-auto-rows: 84px; }
-  .helm .switch { display: grid; grid-template: "icon state" 1fr "label label" auto / auto 1fr; gap: 0; padding: 0 0 13px 13px; }
+  .helm .switch { display: grid; grid-template: "icon state" 1fr "label label" auto / auto 1fr; gap: 0; padding: 0 0 calc(12px + var(--lift)) 16px; }
   .helm .switch .btn-icon { grid-area: icon; align-self: center; margin-top: 5px; }
   .helm .switch .btn-label { grid-area: label; }
-  .helm .switch-state { grid-area: state; justify-self: end; margin: 2px 2px 5px 0; border-radius: 0 7px 0 6px; }
+  .helm .switch-state { grid-area: state; justify-self: end; margin: 5px 5px 5px 0; border-radius: 0 5px 0 6px; }
+  .helm .switch:not(.engaged) .switch-state { box-shadow: none; }
   .helm .pole-row { grid-template-columns: 1fr 1fr; }
   .helm .pole-btn { flex-direction: column; gap: 4px; min-height: 98px; font-size: var(--t-name); }
   .helm .pole-btn:last-child { flex-direction: column-reverse; }
@@ -530,7 +685,7 @@ input[type="range"]::-moz-range-thumb {
 @media (min-width: 700px) and (min-height: 800px) and (max-height: 999px) and (max-aspect-ratio: 1/1) {
   .helm { grid-template-rows: minmax(0, 1fr) auto 128px; }
   .helm .switches { grid-auto-rows: 71px; }
-  .helm .switch { padding-bottom: 12px; }
+  .helm .switch { padding-bottom: calc(10px + var(--lift)); }
   .helm .switch .btn-icon { width: 26px; height: 26px; }
   .helm .speed-btn { min-height: 64px; }
   .helm .pole-btn { min-height: 86px; }
@@ -555,15 +710,17 @@ input[type="range"]::-moz-range-thumb {
 :root:has(.sim) { --panel-drop: 63px; }
 .sim { height: 100%; display: flex; flex-direction: column; }
 .hud-tools {
-  position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 6px 12px;
-  background: var(--paper); border-bottom: var(--rule) solid var(--board-line);
+  position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 7px 12px;
+  background: var(--page); border-bottom: 2px solid var(--board-line);
 }
-.seg { flex: 1 1 auto; }
+.seg { flex: 1 1 auto; background: var(--paper); }
 .seg-btn {
   flex: 1 1 auto; min-height: var(--touch-secondary); padding: 0.2em 9px 0; border: 0; background: transparent; cursor: pointer;
   font-size: var(--t-cap); font-weight: 800; line-height: 1; white-space: nowrap;
 }
 .seg-btn + .seg-btn { border-left: 2px solid var(--board-line); }
+/* A button centers its own label. The sliding plate's copies are not buttons. */
+.slide .seg-btn { display: grid; place-items: center; }
 
 .sim-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .scene-wrap { position: absolute; inset: 0; background: var(--water); }
@@ -576,8 +733,7 @@ input[type="range"]::-moz-range-thumb {
 .sim-stage .helm-safety-bar { z-index: 8; }
 
 .hud-top {
-  z-index: 4; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px 8px; padding: 8px 10px 5px;
-  background: var(--paper); border: var(--rule) solid var(--board-line); border-radius: 14px; pointer-events: none;
+  z-index: 4; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px 8px; padding: 9px 11px 6px; pointer-events: none;
 }
 .hud-top > div { grid-column: span 2; }
 .hud-top .hud-big { grid-column: span 3; }
@@ -589,11 +745,11 @@ input[type="range"]::-moz-range-thumb {
 
 .floating-dock { position: relative; z-index: 5; display: flex; flex-direction: column; min-height: 0; max-height: 100%; padding: 0; }
 .floating-dock.dock-moved { position: absolute; grid-area: auto; z-index: 6; width: var(--side); }
-.floating-dock.dragging { z-index: 7; }
+.floating-dock.dragging { z-index: 7; box-shadow: 0 5px 8px var(--shade), 0 20px 34px -6px var(--shade); }
 .pole-dock { background: var(--shoal); }
 .dock-handle {
   flex: none; display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 2px 0 8px;
-  border-bottom: 2px solid var(--hair); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  margin: 3px 3px 0; border-bottom: 2px solid var(--hair); border-radius: 9px 9px 0 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .dragging .dock-handle { cursor: grabbing; }
 .dock-grip { display: inline-flex; flex: none; width: 22px; height: 22px; color: var(--ink-2); }
@@ -608,21 +764,23 @@ input[type="range"]::-moz-range-thumb {
 .dock-body { flex: 1; min-height: 0; overflow: auto; padding: var(--pad); overscroll-behavior: contain; }
 
 .docked { display: grid; grid-template-columns: 1fr 1fr; gap: var(--touch-gap); }
-.docked .steer-pad { flex-direction: column; justify-content: center; gap: 6px; padding: 0; font-size: var(--t-name); }
-.docked .steer-pad .btn-icon { width: 46px; height: 28px; }
+/* Centered on the whole pad, not the face: capitals leave a gap under them that takes up the difference. */
+.docked .steer-pad { flex-direction: column; justify-content: center; gap: 4px; padding: 0; font-size: var(--t-name); }
+.docked .steer-pad .btn-icon { width: 41px; height: 25px; }
 .docked .steer-pad .btn-label { padding-top: 0.1em; line-height: 0.98; }
 .sim-stage .arm-btn { gap: 5px; font-size: var(--t-label); }
-.sim-stage .arm-btn:disabled { background: var(--paper); }
 .sim-stage .arm-btn .btn-label { width: auto; white-space: nowrap; }
 .sim-stage .arm-state { padding-block: 0.3em 0.1em; }
 .docked .steer-left { padding-left: 9%; }
 .docked .steer-right { padding-right: 9%; }
-.docked .motor-board { grid-column: 1 / -1; padding: 0; border: 0; background: none; }
+.docked .motor-board { grid-column: 1 / -1; padding: 0; border: 0; background: none; box-shadow: none; }
+.docked .motor-board::after { content: none; }
 .docked .switches { grid-template-columns: 1fr 1fr; grid-auto-rows: 72px; }
-.docked .switch { display: grid; grid-template: "icon state" 1fr "label label" auto / auto 1fr; gap: 0; padding: 0 0 11px 11px; font-size: var(--t-text); }
+.docked .switch { display: grid; grid-template: "icon state" 1fr "label label" auto / auto 1fr; gap: 0; padding: 0 0 calc(10px + var(--lift)) 14px; font-size: var(--t-text); }
 .docked .switch .btn-icon { grid-area: icon; align-self: center; width: 27px; height: 27px; margin-top: 4px; }
 .docked .switch .btn-label { grid-area: label; }
-.docked .switch-state { grid-area: state; justify-self: end; margin: 2px 2px 4px 0; width: 54px; border-radius: 0 7px 0 6px; font-size: var(--t-cap); }
+.docked .switch-state { grid-area: state; justify-self: end; margin: 5px 5px 4px 0; width: 52px; border-radius: 0 5px 0 6px; font-size: var(--t-cap); }
+.docked .switch:not(.engaged) .switch-state { box-shadow: none; }
 .docked .switch.engaged .switch-state { font-size: var(--t-text); }
 .dock-env { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 12px; padding-top: 10px; border-top: 2px solid var(--hair); }
 .dock-env h3 { grid-column: 1 / -1; font-size: var(--t-cap); font-weight: 900; }
@@ -634,8 +792,7 @@ input[type="range"]::-moz-range-thumb {
 .pole-dock .dock-body { display: flex; flex-direction: column; }
 
 .inspector-dock {
-  z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: var(--pad); min-height: 0; padding: var(--pad);
-  background: var(--paper); border: var(--rule) solid var(--board-line); border-radius: 14px;
+  z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: var(--pad); min-height: 0;
 }
 .inspector-dock section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .inspector-dock h2 { margin-bottom: 6px; font-size: var(--t-cap); font-weight: 900; }
@@ -664,19 +821,19 @@ input[type="range"]::-moz-range-thumb {
     grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto 100px;
     grid-template-areas: "hud ." "mid mid" "pole drive" "safe safe";
-    background: var(--paper);
   }
   /* Above the docks, not under them, so the boat is never covered. */
   .scene-wrap { position: relative; inset: auto; grid-area: 1 / 1 / 3 / -1; margin: -10px -12px 0; }
   /* Spans the flexible row, so another alert cannot push the docks down. */
   .sim-stage .annunciator { grid-area: 1 / 2 / 3 / 3; align-self: start; }
   .hud-top { grid-area: hud; align-self: start; }
-  .floating-dock { max-height: 38vh; }
+  /* Ends just past the Sim conditions heading, which is the cue to scroll. */
+  .floating-dock { max-height: 39vh; }
   :root:has(.sim) { --panel-drop: 118px; }
   .pole-dock { grid-area: pole; }
   .drive-dock { grid-area: drive; }
-  .sim-stage:not(:has(.pole-dock:not(.dock-moved))) .drive-dock:not(.dock-moved),
-  .sim-stage:not(:has(.drive-dock:not(.dock-moved))) .pole-dock:not(.dock-moved) { grid-column: 1 / -1; }
+  .sim-stage:not(:has(.pole-dock:not(.dock-moved, .ghost))) .drive-dock:not(.dock-moved),
+  .sim-stage:not(:has(.drive-dock:not(.dock-moved, .ghost))) .pole-dock:not(.dock-moved) { grid-column: 1 / -1; }
   .pole-dock .pole-graphic { flex: 1; }
   .inspector-dock { grid-area: mid; align-self: end; height: min(100%, 260px); }
   .hud-tools .seg:first-child { flex-basis: 100%; }
@@ -687,55 +844,85 @@ input[type="range"]::-moz-range-thumb {
 .config-page { max-width: 1400px; margin: 0 auto; padding: 12px 12px max(20px, env(safe-area-inset-bottom)); display: grid; gap: var(--gap); }
 .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: var(--gap); align-items: start; }
 .config-column { display: grid; gap: var(--gap); min-width: 0; }
-.board-head a { font-size: var(--t-cap); font-weight: 800; }
+.board-head a { margin-block: -16px; padding-block: 16px; font-size: var(--t-cap); font-weight: 800; }
 .camera-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin: 0 4px 14px; }
 .camera-row strong { grid-column: 1 / -1; }
 .save-btn { width: 100%; }
 .save-btn + .banner { margin: 10px 0 0; }
-.calib-frame { position: relative; margin-bottom: 12px; border: var(--rule) solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--water); }
+.calib-frame { position: relative; margin-bottom: 12px; border: 2px solid var(--ink); border-radius: 9px; overflow: hidden; background: var(--water); }
 .calib-preview { display: block; width: 100%; }
 .slider-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 0 4px 12px; }
 
 /* ---------- Smaller mastheads ---------- */
 
+@media (min-width: 1300px) {
+  .masthead { gap: 6px 14px; }
+  .tab { padding-inline: 16px; }
+}
 @media (max-width: 1099px) {
   .helm .switch { font-size: var(--t-name); }
   .helm .speed-row { grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr); gap: 6px; }
-  .helm .speed-btn { padding: 0; font-size: var(--t-min); }
-  .battery-grid { column-gap: 6px; }
-  .brand { display: none; }
-  .status-strip { margin-left: auto; gap: 8px; }
+  .helm .speed-btn { padding: 0 0 var(--lift); font-size: var(--t-min); }
   .dock-handle h2 { font-size: var(--t-cap); }
 }
-@media (min-width: 1000px) and (max-width: 1099px) {
-  .docked .switch { font-size: var(--t-cap); }
+/* On a smaller iPad one row has no width to spare. */
+@media (min-width: 1000px) and (max-width: 1169px) {
+  .masthead { gap: 6px 8px; }
+  .tab { padding-inline: 8px; }
+  .chips { gap: 3px; }
+  .chip-gps, .chip-spot { margin-left: 2px; }
+  .battery-chip { padding-inline: 7px 6px; gap: 5px; }
 }
-@media (max-width: 899px) {
-  .masthead { gap: 8px; }
-  .masthead nav { gap: 0; }
-  .masthead nav a { padding-inline: 11px; }
-  .if-room { display: none; }
-  .status-control { min-width: 90px; padding-inline: 6px; }
-  .battery-chip { padding-inline: 8px; gap: 6px; }
+/* On the smallest, the figure says what the battery picture says. */
+@media (min-width: 1000px) and (max-width: 1099px) {
+  .dock-body { padding-inline: 7px; }
+  .docked .switch { font-size: var(--t-cap); }
+  .docked .speed-btn, .pole-dock .pole-btn { font-size: var(--t-min); }
+  .tab { padding-inline: 7px; }
+  .chip { padding-inline: 1px; }
+  .chip-value { font-size: 16px; }
+  .battery-chip > svg { display: none; }
+}
+/* Upright, the chips get a row of their own. */
+@media (max-width: 999px) {
+  :root { --masthead-h: 114px; }
+  .masthead { grid-template: "tabs batt theme" auto "chips chips chips" auto / 1fr auto auto; align-content: center; justify-items: start; }
+  .tab { padding-inline: 14px; }
+  .chips { width: 100%; }
 }
 @media (max-width: 799px) {
   .masthead { padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); }
-  .masthead nav a { padding-inline: 9px; }
-  .battery-chip svg { display: none; }
+  .tab { padding-inline: 9px; }
   .helm .steer-pad .btn-icon { width: 57px; height: 34px; }
 }
 
 /* ---------- Phones and short windows: one scrolling column, Arm and E-Stop pinned ---------- */
 
 @media (max-width: 699px) {
-  .masthead { flex-wrap: wrap; height: auto; row-gap: 6px; padding-block: calc(6px + env(safe-area-inset-top)) 6px; }
-  .masthead nav { margin-right: auto; }
-  .masthead nav a { padding-inline: 7px; font-size: var(--t-text); }
-  .theme-switch { order: 1; }
-  .status-strip { order: 2; margin: 0; flex: 1 1 100%; justify-content: space-between; }
+  :root { --masthead-h: 172px; }
+  .masthead { grid-template: "tabs theme" auto "chips chips" auto / 1fr auto; padding-block: calc(6px + env(safe-area-inset-top)) 13px; }
+  .tab { padding-inline: 7px; font-size: var(--t-text); }
+  .chips { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .chip { grid-column: span 2; margin: 0; padding-inline: 1px; }
+  .chip-value { font-size: 15px; }
+  .chip-control, .chip-link { grid-column: span 4; min-height: var(--touch-secondary); }
+  .chip-control .chip-value, .chip-link .chip-value { font-size: var(--t-text); }
+  .chip-gps { grid-column: 1 / span 2; }
+  .battery-readout { grid-area: chips; align-self: start; justify-self: end; width: calc((100% - 10px) / 3); }
+  .battery-chip { width: 100%; justify-content: center; gap: 5px; padding-inline: 4px; }
+  .battery-chip strong { font-size: var(--t-name); }
+  .battery-chip > svg, .chip-chevron { display: none; }
   .field, .camera-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .battery-grid { grid-template-columns: 1fr 1fr; }
-  .battery-soc { grid-row: auto; }
+  /* Between the mode sign and the steer pads. */
+  .battery-panel { max-height: 336px; padding-block: 8px; }
+  .battery-body { grid-template-columns: 116px minmax(0, 1fr); column-gap: 12px; }
+  .charge-ring dt { font-size: var(--t-min); }
+  .charge-ring dd { font-size: var(--t-sign); }
+  .battery-now { grid-template-columns: 1fr 1fr; }
+  .battery-now > div { padding: 6px 0 4px; }
+  .battery-now > div:nth-child(n + 3) { border-top: 2px solid var(--hair); }
+  .battery-health { gap: 0 12px; padding-block: 6px 5px; }
+  .battery-source { padding-top: 6px; }
   .hud-tools { flex-wrap: nowrap; overflow-x: auto; }
   .seg { flex: none; }
 }
@@ -767,6 +954,21 @@ input[type="range"]::-moz-range-thumb {
   .inspector-dock { height: 300px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+/* The narrowest phones. */
+@media (max-width: 379px) {
+  .tab { padding-inline: 4px; font-size: var(--t-cap); }
+  .helm .steer-pad { gap: 6px; font-size: var(--t-label); }
+  .helm .steer-pad .btn-icon { width: 42px; height: 25px; }
+  /* The words come first, whole. Clear E-Stop goes under them. */
+  .alert:has(.clear-btn) { flex-wrap: wrap; gap: 6px; }
+  .alert:has(.clear-btn) p { flex-basis: 100%; }
+}
+/* An iPad's Slide Over window. */
+@media (max-width: 339px) {
+  .masthead { gap: 6px 2px; padding-inline: 4px; }
+  .tab { padding-inline: 2px; min-width: 44px; }
+  .read-hero strong { font-size: 40px; }
+  .read-list { column-gap: 8px; }
+  .read-list dd { font-size: var(--t-text); }
+  .read-depth dd { font-size: var(--t-name); }
 }

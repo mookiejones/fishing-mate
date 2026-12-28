@@ -14,6 +14,7 @@ import {
   SteerRightIcon,
   UnlockedIcon,
 } from "./icons";
+import { useChanges } from "./motion";
 
 function modeIcon(mode: Mode): ReactNode {
   if (mode.id === "passive") return <LockedIcon />;
@@ -43,6 +44,7 @@ export default function Annunciator({
   onError: (message: string | null) => void;
 }) {
   const { main, side } = annunciate(state, { staleS, refused, hold });
+  const modeChanges = useChanges(main.kind === "mode" ? main.mode.title : null);
 
   const clearEstop = async () => {
     try {
@@ -79,7 +81,9 @@ export default function Annunciator({
           alertBoard(main.alert)
         ) : (
           <div className={`mode mode-${main.mode.id}`}>
-            <span className="alert-icon">{modeIcon(main.mode)}</span>
+            <span key={modeChanges} className={`alert-icon ${modeChanges > 0 ? "switched" : ""}`}>
+              {modeIcon(main.mode)}
+            </span>
             <p>
               <strong>{main.mode.title}</strong>
               <span>{main.mode.detail}</span>

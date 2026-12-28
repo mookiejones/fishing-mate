@@ -3,6 +3,8 @@ import { platePath, type PlateShape } from "./plateGeometry";
 
 const EDGE_INSET = 1.5;
 const LINE_INSET = 8;
+/** How far the face stands off the boat. Same as --lift in tokens.css. */
+const LIFT = 3;
 
 /**
  * Shaped sign plate drawn behind a button's content. The button itself stays a
@@ -26,12 +28,15 @@ function Plate({ shape }: { shape: PlateShape }) {
     return () => observer.disconnect();
   }, []);
 
-  const { width, height } = size;
+  const { width } = size;
+  const height = size.height - LIFT;
+  const face = width > 0 && height > 0 ? platePath(shape, width, height, EDGE_INSET, 9) : null;
   return (
     <svg ref={ref} className="plate-svg" aria-hidden="true" focusable="false">
-      {width > 0 && height > 0 && (
+      {face && (
         <>
-          <path className="plate-face" d={platePath(shape, width, height, EDGE_INSET, 9)} />
+          <path className="plate-edge" d={face} transform={`translate(0 ${LIFT})`} />
+          <path className="plate-face" d={face} />
           <path className="plate-inset" d={platePath(shape, width, height, LINE_INSET, 6)} />
         </>
       )}

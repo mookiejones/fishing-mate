@@ -54,11 +54,14 @@ const DAY_PAIRS: [string, string, number, number][] = [
   ["ink", "water", 12, 4],
   ["ink", "shoal", 12, 4],
   ["ink-2", "paper", 7, 4],
+  ["ink-2", "shoal", 7, 3.5],
   ["plate-ink", "plate", 15, 5],
   ["on-ink", "on", 4.5, 3],
   ["stop-ink", "stop", 4.5, 3],
   ["caution-ink", "caution", 8, 2.6],
   ["course", "water", 4.5, 2.8],
+  // The SIM tag, which must never be missed.
+  ["course-ink", "course", 4.5, 3],
   // Disabled controls: hollow, but still readable. Passive is how the boat boots.
   ["off-ink", "paper", 4.5, 3.5],
   ["off-ink", "shoal", 4.5, 3],
@@ -96,12 +99,29 @@ test("night text is readable and disabled text is dimmer, not gone", () => {
     ["on-ink", "on", 5],
     ["stop-ink", "stop", 5],
     ["caution-ink", "caution", 5],
+    ["course-ink", "course", 5],
     ["off-ink", "paper", 3],
   ] as const) {
     const value = contrast(night[fg], night[bg]);
     assert.ok(value >= wcag, `${fg} on ${bg}: ${value.toFixed(2)} < ${wcag}`);
   }
   assert.ok(luminance(night["off-ink"]) < luminance(night.ink));
+});
+
+test("the drawing under a reading stays quieter than the reading", () => {
+  for (const [name, theme] of Object.entries({ day, night })) {
+    for (const [line, ground] of [
+      ["water-line", "water"],
+      ["water-line", "water-lite"],
+      ["hair", "paper"],
+      ["deck", "paper"],
+      ["edge", "plate"],
+    ] as const) {
+      const drawn = contrast(theme[line], theme[ground]);
+      const read = Math.min(contrast(theme.ink, theme.paper), contrast(theme["plate-ink"], theme.plate));
+      assert.ok(drawn * 1.8 <= read, `${name}: ${line} on ${ground} is ${drawn.toFixed(2)} against ${read.toFixed(2)} for a reading`);
+    }
+  }
 });
 
 test("both themes define every color, and every lit night color has a P3 value", () => {

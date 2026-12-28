@@ -14,9 +14,9 @@ Both are made to be read outdoors, at a glance, by someone who is busy. They als
 
 | What you read, from the NOAA chart | What you press, from the channel signs |
 |---|---|
-| White paper and black ink | Black sign plates with an inset reflective line |
-| Shallow-water blue for the compass disc | Shape carries meaning: steer pads point to their side, Stow points up, Deploy points down |
-| The black-and-white chart border as the compass scale | E-STOP is the only octagon |
+| White sheets with a chart's double border, lying on pale water | Black sign plates with an inset reflective line, standing off the boat on a metal edge |
+| Two depths of blue for the compass disc, with a printed compass star | Shape carries meaning: steer pads point to their side, Stow points up, Deploy points down |
+| The black-and-white chart border as the compass scale, and under the status chips | E-STOP is the only octagon |
 | Magenta for course, after the magenta line on the Intracoastal Waterway | Sign colors: green is running, orange is caution, red is stop |
 | Land buff for the Power-Pole board, the one control that touches bottom | Overpass, a typeface descended from US highway-sign lettering |
 
@@ -25,7 +25,7 @@ Both are made to be read outdoors, at a glance, by someone who is busy. They als
 1. **Solid is live. Hollow or dashed is not.** Disabled controls, frozen readings, a lost link, a steer press the motor has not confirmed, and a live-mode reading with no source (or a stale timestamp) are all drawn hollow. Nothing is faded, because faded text is the first thing to vanish in the sun.
 2. **One octagon.** E-STOP is the only one, and red is only ever stop or alarm.
 3. **Controls do not move, and nothing covers them.** Alerts take their space from the instrument. Clear E-Stop is at the top of the screen, so a second hit on E-STOP cannot land on it.
-4. **If it moves on the screen, it is moving on the boat.**
+4. **If it keeps moving on the screen, it is moving on the boat.** Anything else moves once, for half a second at most, because something changed.
 5. **Night has one ink.** Every state must still read in plain red, by fill, outline, or shape.
 6. **Capitals act on the boat.** Commands and machine states are in capitals. Names and views are in title case.
 
@@ -34,18 +34,19 @@ Both are made to be read outdoors, at a glance, by someone who is busy. They als
 ```
 Landscape                                 Portrait
 ┌───────────────────────────────────┐     ┌───────────────────────┐
-│ screens      control  link  batt  │     │ screens   status      │
-├─────────┬───────────────┬─────────┤     ├───────────────────────┤
-│ POWER-  │ mode, alerts  │ MOTOR   │     │ mode, alerts          │
-│ POLE    │ HDG       SOG │ switches│     │ HDG               SOG │
-│ stow    │     boat      │         │     │         boat          │
-│ deploy  │    compass    │         │     │        compass        │
-│ side    │ depth    wind │ speed   │     │ depth            wind │
-│ view    │ COG   current │ - 3.0 + │     ├───────────┬───────────┤
-├─────────┼──────┬────────┼─────────┤     │ POWER-POLE│ MOTOR     │
-│ STEER   │ ARM  │ E-STOP │ STEER   │     ├─────┬─────┴─────┬─────┤
-│ LEFT    │      │        │ RIGHT   │     │STEER│ ARM  STOP │STEER│
-└─────────┴──────┴────────┴─────────┘     └─────┴───────────┴─────┘
+│ screens  status chips  batt  theme│     │ screens   batt   theme│
+├─────────┬───────────────┬─────────┤     │ status chips          │
+│ POWER-  │ mode, alerts  │ MOTOR   │     ├───────────────────────┤
+│ POLE    │ HDG       SOG │ switches│     │ mode, alerts          │
+│ stow    │     boat      │         │     │ HDG               SOG │
+│ deploy  │    compass    │         │     │         boat          │
+│ side    │ COG      wind │ speed   │     │        compass        │
+│ view    │ depth current │ - 3.0 + │     │ COG, depth       wind │
+├─────────┼──────┬────────┼─────────┤     ├───────────┬───────────┤
+│ STEER   │ ARM  │ E-STOP │ STEER   │     │ POWER-POLE│ MOTOR     │
+│ LEFT    │      │        │ RIGHT   │     ├─────┬─────┴─────┬─────┤
+└─────────┴──────┴────────┴─────────┘     │STEER│ ARM  STOP │STEER│
+                                          └─────┴───────────┴─────┘
 ```
 
 In order of importance:
@@ -65,22 +66,43 @@ The boat is drawn fixed, bow up, and the compass card turns around it. Left on t
 
 **Phones and short windows** get one scrolling column with Arm and E-STOP pinned at the bottom.
 
+## Status chips
+
+One row across the top, the same on every screen, so it is always clear who has control and what is live. Chips are for reading. Only BATT can be pressed.
+
+| Chip | Says | Filled |
+|---|---|---|
+| CONTROL | ARMED, PASSIVE, or E-STOP | Green when armed, red when E-Stop is latched |
+| LINK | OK, LOST, or NO DATA. The tag says where readings come from: SK for Signal K, SIM for a simulator | Red when the motor link or the data is lost |
+| GPS | FIX | Never |
+| DEPTH | The depth | Never |
+| POLE | UP, DOWN, or its angle and an arrow while it travels | Orange whenever it is not up |
+| SPOT, HDG, HIGH | ON or OFF for Spot-Lock, Heading Lock, and High Speed | Green when on |
+| BATT | Percent and volts, BATT OLD when the reading is not recent, or what the reader is doing when there is none | Orange under 20% or without a recent reading, red under 10% or on a battery fault |
+
+- An outlined chip needs no attention. A filled one is engaged or wrong.
+- A chip that is not live is dashed and shows a `—`, not its last value. At this size a hollow figure is too easy to take for a solid one. BATT is larger, so with no data its icon and last percent stay, hollow.
+- A chip's width is set by the longest thing it can say, so a new value never moves its neighbors.
+- The dot in LINK beats when an update arrives, once a second at most. Nothing else drives it, so it cannot beat without one.
+
+**BATT opens the battery panel** over the instrument, never over a control. The ring is the charge, in 5% segments, with marks at the 20% and 10% where the alerts start. When the reading is old, or the boat stops answering, the ring and every figure go hollow and the age keeps counting.
+
 ## Type
 
 Overpass 600, 800, and 900, bundled in the app. Figures are all the same width, so numbers do not jitter as they change.
 
-Angular height is for a capital letter on a full-size iPad at 65 cm, about arm's length. The 20/20 line on an eye chart is 5 arcminutes and the 20/40 line is 10, so nothing on the screen is smaller than the 20/40 line.
+Angular height is for a capital letter on a full-size iPad at 65 cm, about arm's length. The 20/20 line on an eye chart is 5 arcminutes and the 20/40 line is 10, so no words on an iPad are smaller than the 20/40 line.
 
 | Token | Size | Height | Used for |
 |---|---|---|---|
 | `--t-hero` | 50–84 px | 36–60′ | Heading and speed over ground |
-| `--t-figure` | 44 px | 32′ | Pole angle, prop speed, battery percent in its panel |
+| `--t-figure` | 44 px | 32′ | Pole angle, prop speed, charge in the battery ring |
 | `--t-sign` | 30 px | 22′ | Steer pads, Arm, alert titles, depth (25–27 px in portrait) |
-| `--t-label` | 22 px | 16′ | Switches, pole buttons, secondary readings |
-| `--t-name` | 20 px | 14′ | Panel names, navigation, control state |
-| `--t-text` | 17 px | 12′ | Alert details, form fields |
+| `--t-label` | 22 px | 16′ | Switches, pole buttons, secondary readings, battery percent |
+| `--t-name` | 20 px | 14′ | Panel names, navigation, readings in the battery panel |
+| `--t-text` | 17 px | 12′ | Chip values, alert details, form fields |
 | `--t-cap` | 15 px | 11′ | Labels for readings |
-| `--t-min` | 14 px | 10′ | Speed button captions, the SIM badge, the protocol log |
+| `--t-min` | 14 px | 10′ | Chip captions, units, speed button captions, the protocol log |
 
 ## Color
 
@@ -88,16 +110,20 @@ Tokens are CSS variables in [`web/src/theme/tokens.css`](../web/src/theme/tokens
 
 | Token | Day | Night | Means |
 |---|---|---|---|
-| `--paper` | `#ffffff` | `#000000` | Background |
-| `--water` | `#cfeaf2` | `#170000` | Compass disc, water in the pole view |
+| `--page`, `--shade` | `#dbe7eb`, `#9fb4bc` | `#000000` | The water the sheets lie on, and their shadows |
+| `--paper` | `#ffffff` | `#000000` | Sheets |
+| `--water`, `--water-lite` | `#cfeaf2`, `#e8f6fa` | `#170000`, `#0d0000` | Compass disc and its middle, water in the pole view |
+| `--water-line` | `#8cc0d0` | `#480000` | What is printed on the disc: the star and the bearing lines |
 | `--shoal` | `#f7edcf` | `#000000` | Power-Pole board |
-| `--bottom` | `#cfae62` | `#360000` | Bottom in the pole view |
+| `--bottom`, `--grain` | `#cfae62`, `#9a7a34` | `#360000`, `#6a0000` | Sand in the pole view |
+| `--deck` | `#e6ebe8` | `#1c0000` | Casting decks on the boat |
 | `--ink`, `--ink-2` | `#07110e`, `#33413c` | `#ff0000`, `#ec0000` | Readings, their labels |
 | `--plate`, `--plate-ink` | `#07110e`, `#ffffff` | `#360000`, `#ff0000` | Controls at rest |
+| `--edge` | `#66756f` | `#1c0000` | The metal edge a plate stands on |
 | `--on` | `#008542` | `#ff0000` | Running, engaged, steering |
 | `--caution` | `#ff8c1a` | `#000000`, red outline | Know about this |
 | `--stop` | `#c4121f` | `#ff0000` | Stop, alarm |
-| `--course` | `#a80f68` | `#ff0000` | Course over ground, the SIM badge |
+| `--course` | `#a80f68` | `#ff0000` | Course over ground, the SIM tag |
 | `--off-ink`, `--off-line` | `#4d5a55`, `#6d7a75` | `#bc0000`, `#8a0000` | Disabled |
 
 ### Day: high contrast in the sun
@@ -118,14 +144,14 @@ Contrast left in that light, before and after:
 | **Before** Labels | 5.2 | **2.0** |
 | **Before** Red fault text | 3.1 | **1.5** |
 
-`web/tests/theme-tokens.test.ts` runs the same model and fails if a pair drops below its floor.
+`web/tests/theme-tokens.test.ts` runs the same model and fails if a pair drops below its floor. It also keeps anything drawn under a reading, such as the compass star, fainter than the reading.
 
 ### Night: red only
 
 Rod cells, which do the seeing in the dark, barely respond to deep red. So night uses the red subpixel and nothing else:
 
 - No token has any green or blue in it, and a test enforces that. On iPads with a P3 display the reds use the P3 primary, because plain sRGB red still lights the green and blue subpixels slightly.
-- The background is off, not dark gray. Only text, outlines, and live controls emit light.
+- The background is off, not dark gray, and nothing has a shadow. Only text, outlines, and live controls emit light.
 - A red filter covers the 3D scene and the camera preview. The scene itself is not changed.
 - The page starts black, so opening it at night does not flash white.
 
@@ -155,6 +181,7 @@ Sizes in CSS pixels. On a full-size iPad 100 px is about 19 mm.
 | Sliders | 44 tall, 36 thumb | 44 tall, 36 thumb | 44 |
 
 - Critical controls are at least 12 px apart, and boards 14 px.
+- A pressed plate sinks 3 px. The touch target does not move with it, and E-STOP does not sink at all.
 - In a short Safari window (under 720 px tall) switches can drop to 56 px, speed buttons to 58 px, and gaps to 10 px. Nothing critical goes below that.
 - Steer pads release on lift, on a cancelled touch, when the browser takes the touch away, and when the screen unmounts, the route changes, the page hides, or the window blurs.
 - Long presses cannot select text, zoom, or open a menu.
@@ -164,18 +191,20 @@ Sizes in CSS pixels. On a full-size iPad 100 px is about 19 mm.
 | State | Day | Night |
 |---|---|---|
 | Ready to press | Black plate, white line | Dark red plate, red line |
-| Pressed | Colors swap under the finger | Same |
+| Pressed | Colors swap under the finger and the plate sinks | Colors swap |
 | Running or engaged | Solid green, with ON in a reversed block | Solid red, with ON in a reversed block |
 | Disabled | Dashed outline, dark gray label | Dashed outline, dim red label |
 | Running, but not controllable from here | Dashed outline, ON stays solid | Same |
 | Steer asked for | Pad hollow with a green outline, "Waiting for the motor" | Hollow, red outline |
 | Steering, confirmed by the motor | Pad solid green, chevrons marching, a bar down that edge of the screen | Same in solid red |
 | Motor let go while the finger is down | Pad hollow again, orange STEERING STOPPED sign | Hollow, outlined sign |
-| Pole moving | State in orange, with an arrow in the direction of travel | State outlined |
-| Low battery, under 20% | Orange chip and an orange alert | Outlined |
+| Pole moving | State and chip in orange, with an arrow in the direction of travel. The scale fills behind the arm | State and chip outlined |
+| Low battery, under 20% | Orange chip, orange segments in the ring, and an orange alert | Outlined |
 | Nearly empty, under 10% | Red chip and a red alert | Solid red |
-| No data for 2 seconds | Red NO DATA sign, every reading and state hollow, all motion stopped | Same |
-| Live reading unsourced or stale | That figure hollow/dashed, `—` in place of a made-up number | Same |
+| No data for 2 seconds | Red NO DATA sign. Every reading, chip, and state is hollow, the compass and the boat are outlines, and all motion stops | Same |
+| Live reading unsourced or stale | Its figure and its chip are dashed, with a `—` in place of a made-up number | Same |
+| No live heading | The disc is an empty dashed ring, with no course, wind, or current arrow, because they are drawn from the bow | Same |
+| No live pole angle | NO ANGLE, and no pole in the picture | Same |
 | Link lost | Red LINK LOST sign, motor controls dashed, E-STOP still solid | Same |
 | E-Stop latched | Red sign with Clear E-Stop in it | Solid red |
 
@@ -194,15 +223,37 @@ The logic is in [`web/src/status/`](../web/src/status) and only decides what is 
 
 ## Motion
 
-| What moves | When |
-|---|---|
-| Steer chevrons, on the pad and the mode sign | The motor reports steering |
-| Prop blades and the thrust marks at the bow | The prop is on |
-| Compass card and the motor on the boat plan | Heading and steering change |
-| Pole arrow | The pole is traveling |
-| A new alarm blinks 3 times, then holds | Once, when it appears |
+Movement does two jobs. It shows what the boat is doing, and it draws the eye to what just changed.
 
-Nothing else animates: no transitions between screens, no fades, no hover effects. All motion stops with NO DATA, and with Reduce Motion turned on in iPadOS.
+| Repeats | While the boat reports |
+|---|---|
+| Prop blades, and the chevrons ahead of the motor | The prop is on |
+| Steer chevrons, on the pad and the mode sign | The motor is steering |
+| Arrow by the pole's state | The pole is traveling |
+
+| Glides, over about one update | When |
+|---|---|
+| Compass card, course, wind and current arrows, the motor, the pole, the speed bar | A new reading arrives |
+
+| Moves once | When | Seconds |
+|---|---|---|
+| Changed digits slide into place | A steady figure changes. One that is already changing just updates | 0.18 |
+| ON and OFF, and the symbol on the mode sign | The state changes | 0.2 |
+| A ring leaves a switch, a chip, or Arm | The boat confirms it is on | 0.48 |
+| The Spot-Lock ring closes in | Spot-Lock starts | 0.32 |
+| The dot in LINK beats | An update arrives | 0.42 |
+| The plate slides to the chosen screen, view, or theme | It is chosen | 0.22 |
+| The battery panel, a dock, or a new screen's readouts settle | They open | 0.2 |
+| A closing panel drops away | It closes. This is a dead copy: the real panel is already gone, so a steer pad in it has already let go | 0.15 |
+
+1. **A new value is there in full from the frame it arrives.** Figures never count up, and nothing fades in.
+2. **E-STOP, alerts, and anything hollow are held still,** with everything inside them.
+3. **Nothing strobes.** No loop is shorter than 0.8 seconds.
+4. **Only `transform` and `opacity` move,** so the iPad's GPU does the work and nothing is redrawn.
+5. **A layer is only as big as what is drawn on it.** The GPU blends every pixel of a layer, drawn on or not.
+6. With Reduce Motion turned on in iPadOS, nothing moves.
+
+All of it is in [`web/src/motion.css`](../web/src/motion.css). `web/tests/motion.test.ts` checks the first four rules and Reduce Motion, and fails if movement is added anywhere else.
 
 ## Icons
 
@@ -210,6 +261,11 @@ Original drawings in [`web/src/mfd/icons.tsx`](../web/src/mfd/icons.tsx), cut li
 
 | Icon | Drawing |
 |---|---|
+| Control | A padlock, open when armed |
+| Link | Two links of anchor chain |
+| GPS | A satellite, with its signal coming down |
+| Depth | A lead line |
+| Power-Pole | The pole on its two arms, off the transom |
 | Steer | Three road-curve chevrons |
 | Spot-Lock | A point held inside a ring. The boat plan draws the same ring when Spot-Lock is on. |
 | Heading Lock | An arrow running straight between two rails |
@@ -220,6 +276,7 @@ Original drawings in [`web/src/mfd/icons.tsx`](../web/src/mfd/icons.tsx), cut li
 | Alarm | Triangle: act now |
 | Caution | Diamond, the danger symbol on USCG signs: know about this |
 | Wind, current | A feathered arrow, and an arrow on a ripple |
+| Config | A bow-mount motor, a mast sending both ways, a camera, two sliders |
 
 ## Setting up the iPad
 
@@ -236,10 +293,12 @@ Original drawings in [`web/src/mfd/icons.tsx`](../web/src/mfd/icons.tsx), cut li
 | A color, type size, or touch size | `web/src/theme/tokens.css` |
 | When auto switches | `web/src/theme/theme.ts` |
 | What an alert says, or its order | `web/src/status/annunciate.ts` |
+| What a status chip says, or its color | `web/src/status/chips.ts` |
+| Anything that moves | `web/src/motion.css` |
 | A control's shape | `web/src/mfd/plateGeometry.ts` |
 | Layout and states | `web/src/styles.css` |
 
-The tests in `web/tests/` cover token contrast, the red-only rule, auto switching, alert wording and order, sign shapes, touch sizes, steer release (including unmount, hide, and blur), and hollow unsourced readings. They run with `npm test`, or from the VS Code launch list.
+The tests in `web/tests/` cover token contrast, the red-only rule, auto switching, alert wording and order, status chips, the rules for movement, sign shapes, touch and type sizes, steer release (including unmount, hide, and blur), and hollow unsourced readings. They run with `npm test`, or from the VS Code launch list.
 
 When adding a control, ask:
 
@@ -247,10 +306,11 @@ When adding a control, ask:
 2. Does each state still read in one red ink?
 3. Does anything else move when it appears?
 4. Is it at least 64 px tall, or 48 px if it cannot act on the boat?
+5. If part of it moves, does it hold still when its data is stale?
 
 ## Before and after
 
-Each picture is the old screen, then day, then night.
+Each picture shows the 2026-12-27 design by day, then the current one by day and by night.
 
 ### Underway on heading lock
 
@@ -266,7 +326,7 @@ Each picture is the old screen, then day, then night.
 
 ### The boat computer stops answering
 
-The old screen still says LINK OK and shows the last values as if they were live.
+Everything the boat last said is hollow or dashed, and nothing moves.
 
 ![The boat computer stops answering: before, day, night](ui-design/helm-no-data.webp)
 
@@ -283,6 +343,10 @@ The Power-Pole does not use the motor link, so its board stays solid.
 ### Battery nearly empty
 
 ![Battery nearly empty: before, day, night](ui-design/helm-battery-critical.webp)
+
+### Battery panel
+
+![Battery panel: before, day, night](ui-design/battery-panel.webp)
 
 ### Power-Pole down, prop refused
 

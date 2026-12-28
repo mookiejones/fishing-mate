@@ -4,6 +4,7 @@ type BarRef = RefObject<HTMLDivElement | null>;
 import { api } from "../api";
 import { ESTOP_NOT_SENT } from "../status/annunciate";
 import type { DaemonState } from "../types";
+import { useChanges } from "./motion";
 import Plate from "./Plate";
 
 export function useSafetyBarInset(bar: BarRef, mounted: boolean) {
@@ -46,6 +47,7 @@ export default function SafetyBar({
   barRef: BarRef;
   onError: (message: string) => void;
 }) {
+  const armedChanges = useChanges(state.armed);
   const run = async (fn: () => Promise<unknown>) => {
     try {
       await fn();
@@ -62,6 +64,7 @@ export default function SafetyBar({
         disabled={state.estop || !state.connected}
         onClick={() => run(() => (state.armed ? api.disarm() : api.arm()))}
       >
+        {state.armed && armedChanges > 0 && <i key={armedChanges} className="ping" />}
         <span className="arm-state" aria-hidden="true">
           {controlState(state)}
         </span>

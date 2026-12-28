@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import Annunciator from "../mfd/Annunciator";
+import { CameraIcon, CheckIcon, MotorIcon, SignalIcon, TuneIcon } from "../mfd/icons";
+import TouchSlider from "../mfd/TouchSlider";
 import { annunciate } from "../status/annunciate";
 import { useStaleSeconds } from "../status/hooks";
 import type { LocalConfig } from "../types";
@@ -15,31 +17,19 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Slider({
-  label,
-  shown,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-}: {
-  label: string;
-  shown: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  onChange: (value: number) => void;
-}) {
+function BoardHead({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
   return (
-    <label className="touch-slider">
-      <span>
-        {label} <b>{shown}</b>
-      </span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
-    </label>
+    <header className="board-head">
+      <span className="head-icon">{icon}</span>
+      <h2>{title}</h2>
+      {children}
+    </header>
   );
+}
+
+/** What a connection is doing right now, next to the settings for it. */
+function LinkTag({ up, text }: { up: boolean; text: string }) {
+  return <span className={`head-tag ${up ? "tone-on" : "hollow"}`}>{text}</span>;
 }
 
 export default function ConfigView() {
@@ -88,12 +78,14 @@ export default function ConfigView() {
     }
   };
 
+  const fresh = staleS === null;
   const pole = config.power_pole;
   const setPole = (patch: Partial<LocalConfig["power_pole"]>) => setConfig({ ...config, power_pole: { ...pole, ...patch } });
   const setCamera = (index: number, patch: Partial<LocalConfig["cameras"][number]>) =>
     setConfig({ ...config, cameras: config.cameras.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
   const saved = status && (
     <p className={`banner ${status.ok ? "banner-ok" : "banner-alarm"}`} role="status">
+      {status.ok && <CheckIcon />}
       {status.text}
     </p>
   );
@@ -106,9 +98,9 @@ export default function ConfigView() {
       <div className="config-grid">
         <div className="config-column">
           <section className="board">
-            <header className="board-head">
-              <h2>Motor connection</h2>
-            </header>
+            <BoardHead icon={<MotorIcon />} title="Motor connection">
+              {state && <LinkTag up={fresh && state.connected} text={!fresh ? "NO DATA" : state.connected ? "LINK OK" : "LINK LOST"} />}
+            </BoardHead>
             <Field label="Mode">
               <select value={config.mode} onChange={(event) => setConfig({ ...config, mode: event.target.value })}>
                 <option value="mock">mock / sim (default)</option>
@@ -132,12 +124,12 @@ export default function ConfigView() {
             </Field>
           </section>
           <section className="board">
-            <header className="board-head">
-              <h2>Signal K</h2>
+            <BoardHead icon={<SignalIcon />} title="Signal K">
+              {state && <LinkTag up={fresh && state.signalk.connected} text={!fresh ? "NO DATA" : state.signalk.connected ? "STREAMING" : "OFF"} />}
               <a href={config.signalk.admin_url} target="_blank" rel="noreferrer">
                 Open Signal K admin UI
               </a>
-            </header>
+            </BoardHead>
             <Field label="Stream URL">
               <input
                 value={config.signalk.url}
@@ -146,9 +138,7 @@ export default function ConfigView() {
             </Field>
           </section>
           <section className="board">
-            <header className="board-head">
-              <h2>Cameras</h2>
-            </header>
+            <BoardHead icon={<CameraIcon />} title="Cameras" />
             {config.cameras.map((camera, index) => (
               <div key={camera.id} className="camera-row">
                 <strong>{camera.label}</strong>
@@ -177,16 +167,14 @@ export default function ConfigView() {
           </section>
         </div>
         <section className="board">
-          <header className="board-head">
-            <h2>Power-Pole calibration</h2>
-          </header>
+          <BoardHead icon={<TuneIcon />} title="Power-Pole calibration" />
           <p className="board-help">Pivot / ROI and stowed/deployed thresholds on the port-side environment camera.</p>
           <div className="calib-frame">
             {previewSrc && <img className="calib-preview" alt="Power-Pole calibration preview" src={previewSrc} />}
           </div>
           <div className="slider-grid">
             {(["x", "y"] as const).map((key) => (
-              <Slider
+              <TouchSlider
                 key={`pivot-${key}`}
                 label={`Pivot ${key.toUpperCase()}`}
                 shown={pole.pivot[key].toFixed(2)}
@@ -198,7 +186,7 @@ export default function ConfigView() {
               />
             ))}
             {(["x", "y", "w", "h"] as const).map((key) => (
-              <Slider
+              <TouchSlider
                 key={`roi-${key}`}
                 label={`ROI ${key.toUpperCase()}`}
                 shown={pole.roi[key].toFixed(2)}
@@ -209,7 +197,7 @@ export default function ConfigView() {
                 onChange={(value) => setPole({ roi: { ...pole.roi, [key]: value } })}
               />
             ))}
-            <Slider
+            <TouchSlider
               label="Stowed max angle"
               shown={`${pole.stowed_max_deg.toFixed(0)}°`}
               value={pole.stowed_max_deg}
@@ -217,7 +205,7 @@ export default function ConfigView() {
               max={40}
               onChange={(value) => setPole({ stowed_max_deg: value })}
             />
-            <Slider
+            <TouchSlider
               label="Deployed min angle"
               shown={`${pole.deployed_min_deg.toFixed(0)}°`}
               value={pole.deployed_min_deg}

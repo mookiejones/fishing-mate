@@ -1,6 +1,20 @@
 import { useEffect, useState } from "react";
+import { markArrival } from "./status/arrival";
 import { resolveTransport, type TransportKind } from "./transport";
 import type { DaemonState } from "./types";
+
+/**
+ * The last state anything on the page received. A new screen starts from it, so
+ * changing screens never takes E-Stop away while a socket opens. Each screen
+ * still opens its own socket: closing it is one of the ways a steer hold ends.
+ */
+let newest: DaemonState | null = null;
+
+function received(state: DaemonState): DaemonState {
+  markArrival(state);
+  newest = state;
+  return state;
+}
 
 export function useDaemon(): {
   state: DaemonState | null;
@@ -8,14 +22,14 @@ export function useDaemon(): {
   transport: TransportKind | null;
   refresh: () => Promise<void>;
 } {
-  const [state, setState] = useState<DaemonState | null>(null);
+  const [state, setState] = useState<DaemonState | null>(newest);
   const [error, setError] = useState<string | null>(null);
   const [transport, setTransport] = useState<TransportKind | null>(null);
 
   const refresh = async () => {
     try {
       const live = await resolveTransport();
-      setState(await live.state());
+      setState(received(await live.state()));
       setTransport(live.kind);
       setError(null);
     } catch (err) {
@@ -32,7 +46,7 @@ export function useDaemon(): {
         if (cancelled) return;
         setTransport(live.kind);
         unsubscribe = live.subscribeState((next) => {
-          setState(next);
+          setState(received(next));
           setError(null);
         });
       } catch (err) {

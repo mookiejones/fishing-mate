@@ -4,6 +4,7 @@ import type { DaemonState } from "../types";
 import { DeployPoleIcon, StowPoleIcon } from "./icons";
 import Plate from "./Plate";
 import PowerPoleGraphic from "./PowerPoleGraphic";
+import TouchSlider from "./TouchSlider";
 
 export default function PowerPoleControls({
   state,
@@ -61,19 +62,15 @@ export default function PowerPoleControls({
         />
       )}
       {showSlider && (
-        <label className="touch-slider">
-          <span>
-            Pole <b>{readingLive(state, "power_pole") ? `${state.power_pole.angle_deg.toFixed(0)}°` : "—"}</b>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={90}
-            step={1}
-            value={state.power_pole.target_deg}
-            onChange={(event) => void api.powerPole({ angle_deg: Number(event.target.value) })}
-          />
-        </label>
+        <TouchSlider
+          label="Pole"
+          shown={readingLive(state, "power_pole") ? `${state.power_pole.angle_deg.toFixed(0)}°` : "—"}
+          min={0}
+          max={90}
+          step={1}
+          value={state.power_pole.target_deg}
+          onChange={(angle_deg) => void api.powerPole({ angle_deg })}
+        />
       )}
     </div>
   );

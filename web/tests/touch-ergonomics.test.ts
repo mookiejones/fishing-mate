@@ -34,6 +34,28 @@ test("marine touch targets keep at least 56px primary and 48px secondary", () =>
   assert.match(css, /min-height:\s*var\(--touch-steer\)/);
 });
 
+test("no words are under 14px, which is the 20/40 line at arm's length", () => {
+  const sizes = [...tokens.matchAll(/--t-[a-z]+:\s*(?:clamp\()?(\d+)px/g)].map(([, size]) => Number(size));
+  assert.ok(sizes.length >= 8);
+  assert.equal(Math.min(...sizes), 14);
+  const set = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map(([, value]) => value);
+  for (const value of set) {
+    for (const [, size] of value.matchAll(/([\d.]+)px/g)) assert.ok(Number(size) >= 14, `font-size: ${value}`);
+    if (/\dem\b/.test(value)) assert.match(value, /^max\(.*var\(--t-min\)\)$/, `${value} has no floor`);
+  }
+});
+
+test("the compass numbers stay at 14px as the card gets smaller", () => {
+  const cardUnits = 418;
+  const base = /\n\.rose-degree \{ font-size: (\d+)px/.exec(css);
+  const short = /@container \(max-height: (\d+)px\) \{\s*\.rose-degree \{ font-size: (\d+)px/.exec(css);
+  const narrow = /@container \(max-width: \d+px\) \{\s*\.rose \{[^}]*\}\s*\.rose-degree \{ font-size: (\d+)px/.exec(css);
+  assert.ok(base && short && narrow);
+  assert.ok((Number(base[1]) * (Number(short[1]) + 1)) / cardUnits >= 14);
+  // An older iPad in Safari with its bars showing leaves a 279px card.
+  for (const units of [short[2], narrow[1]]) assert.ok((Number(units) * 279) / cardUnits >= 14);
+});
+
 test("no layout squeezes the motor switches or pole buttons together", () => {
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.(?:switches|switch|pole-row|pole-btn)\s*$/.test(selector.trim()));
   assert.ok(rules.length >= 8);

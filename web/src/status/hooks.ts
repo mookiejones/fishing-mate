@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DaemonState } from "../types";
 import { ESTOP_NOT_SENT } from "./annunciate";
+import { arrivedAt, msSince, stamp } from "./arrival";
 import { followHold, type Side, type SteerHold } from "./steer";
 
 /** The live transport pushes at about 5 Hz and polls at 1 Hz, so 2 s is several missed updates. */
@@ -8,24 +9,21 @@ export const STALE_AFTER_MS = 2000;
 const TICK_MS = 500;
 const REFUSED_FOR_MS = 12_000;
 
-const stamp = () => ({ running: performance.now(), wall: Date.now() });
-
-/** The page clock can stop while an iPad sleeps and the wall clock can be set back, so trust the longer one. */
-const msSince = (then: ReturnType<typeof stamp>) => Math.max(performance.now() - then.running, Date.now() - then.wall);
+const staleSeconds = (ageMs: number) => (ageMs > STALE_AFTER_MS ? Math.floor(ageMs / 1000) : null);
 
 /**
- * Seconds since `state` last changed, or null while it is fresh.
+ * Seconds since `state` arrived, or null while it is fresh.
  *
  * The live transport retries silently, so without this a dead daemon leaves the
  * last readings on screen looking current. Display only.
  */
-export function useStaleSeconds(state: unknown): number | null {
-  const lastSeen = useRef(stamp());
-  const [staleS, setStaleS] = useState<number | null>(null);
+export function useStaleSeconds(state: DaemonState | null): number | null {
+  const lastSeen = useRef(arrivedAt(state));
+  const [staleS, setStaleS] = useState<number | null>(() => staleSeconds(msSince(lastSeen.current)));
 
   useEffect(() => {
-    lastSeen.current = stamp();
-    setStaleS(null);
+    lastSeen.current = arrivedAt(state);
+    setStaleS(staleSeconds(msSince(lastSeen.current)));
   }, [state]);
 
   useEffect(() => {
@@ -35,8 +33,7 @@ export function useStaleSeconds(state: unknown): number | null {
       lastTick = stamp();
       // After a stall or a sleep, updates are queued behind this timer. Let them land before alarming.
       if (gap > 2 * TICK_MS) return;
-      const age = msSince(lastSeen.current);
-      setStaleS(age > STALE_AFTER_MS ? Math.floor(age / 1000) : null);
+      setStaleS(staleSeconds(msSince(lastSeen.current)));
     }, TICK_MS);
     return () => window.clearInterval(timer);
   }, []);

@@ -6,6 +6,18 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
+## 2026-12-28 — Second one-time Claude pass on the 2D / iPad UI: visual polish
+
+- **Second one-time exception (approved by Charles, 28 December 2026):** Claude does this 2D UI polish only. Claude otherwise stays reserved for 3D scene and environment work, and later 2D UI work goes back to the default model. The rule in `AGENTS.md` is unchanged.
+- **What Charles asked for:** "The layout looks basic. Make it a little more pretty with chips, animations, etc. I want it impressive, yet not overwhelming."
+- **Scope:** Builds on the chart-and-sign design of 2026-12-27 and does not replace it. The design language, with the new parts, is in [`ui-design.md`](ui-design.md).
+- **Status chips:** One row across the top of every screen shows control, link, GPS, depth, Power-Pole, Spot-Lock, Heading Lock, High Speed, and battery. It replaces the armed and link badges and the "Fishing Mate" title. The chips are for reading; only BATT can be pressed. A chip that is not live shows a dash, not its last value.
+- **Motion:** If it keeps moving on the screen, it is moving on the boat. Anything else moves once, for half a second at most, because something changed. New values are there in full at once and never count up. E-STOP, alerts, and stale readings are held still, so an alarm no longer blinks when it appears (this replaces the three blinks of 2026-12-27). Reduce Motion turns all of it off. `web/tests/motion.test.ts` enforces this.
+- **Depth:** The sheets lie on pale water, sign plates stand on a metal edge, and a pressed plate sinks. E-STOP does not sink. Night stays flat, black, and red only.
+- **Smallest type:** No words on an iPad are under 14 px, which is the 20/40 line at arm's length.
+- **Changing screens keeps the last state:** A new screen opens on the last state the page received instead of an empty page, so E-STOP is there at once. The age of that state still counts from when it arrived.
+- **Unchanged:** Commands, steer heartbeats and watchdogs, which controls are enabled, alert wording and order, touch sizes, and the 3D scene in `web/src/scene/`.
+
 ## 2026-12-28 — Live Helm readings, Disarm stops the prop, E-Stop drops assists, steer hold releases on leave
 
 - **Live telemetry is never a frozen sim default.** On a real (non-mock) motor link the daemon no longer leaves `state.boat` at the simulator's last or initial pose. Heading, SOG, and COG come from i-Pilot status. Position, depth, wind, current, and Power-Pole angle come from Signal K when those paths arrive. Anything unsourced or older than its stale window is marked `available`/`stale`/`live` with a timestamp. Helm and 3D Sim draw those readings hollow/dashed (`docs/ui-design.md`). Signal K publish omits unsourced live fields so a frozen default is not rebroadcast. Mock and browser-sim keep physics as the source and mark every reading live.

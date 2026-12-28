@@ -3,6 +3,7 @@ import { api } from "../api";
 import { SteerHoldSession } from "../status/steerHold";
 import { steeringSide, type Side } from "../status/steer";
 import type { DaemonState } from "../types";
+import Figure from "./Figure";
 import {
   HeadingLockIcon,
   HighSpeedIcon,
@@ -13,6 +14,7 @@ import {
   SteerLeftIcon,
   SteerRightIcon,
 } from "./icons";
+import { useChanges } from "./motion";
 import Plate from "./Plate";
 
 const STOW_LABEL: Record<number, string> = { 1: "MOTOR STOWED", 3: "MOTOR DEPLOYED" };
@@ -23,6 +25,44 @@ function ButtonFace({ icon, label }: { icon: ReactNode; label: string }) {
       <span className="btn-icon">{icon}</span>
       <span className="btn-label">{label}</span>
     </>
+  );
+}
+
+/** A motor toggle. Its state is the boat's report, so the ring and the ON arrive when the boat confirms, not on the tap. */
+function MotorSwitch({
+  label,
+  icon,
+  engaged,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: ReactNode;
+  engaged: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const changes = useChanges(engaged);
+  return (
+    <button type="button" className={`btn switch ${engaged ? "engaged" : ""}`} disabled={disabled} aria-pressed={engaged} onClick={onClick}>
+      {engaged && changes > 0 && <i key={changes} className="ping" />}
+      <ButtonFace icon={icon} label={label} />
+      <span className="switch-state" aria-hidden="true">
+        <span key={changes} className={changes > 0 ? "switched" : undefined}>
+          {engaged ? "ON" : "OFF"}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Ten steps, like the motor's own speed setting. The fill slides behind them. */
+function SpeedGauge({ speed }: { speed: number }) {
+  const level = Math.max(0, Math.min(10, speed)) / 10;
+  return (
+    <span className="speed-scale" aria-hidden="true">
+      <i style={{ transform: `translateX(${(level - 1) * 100}%)` }} />
+    </span>
   );
 }
 
@@ -102,18 +142,7 @@ export default function HelmControls({
   );
 
   const toggle = (label: string, icon: ReactNode, engaged: boolean, send: () => Promise<unknown>) => (
-    <button
-      type="button"
-      className={`btn switch ${engaged ? "engaged" : ""}`}
-      disabled={!state.armed}
-      aria-pressed={engaged}
-      onClick={() => run(send)}
-    >
-      <ButtonFace icon={icon} label={label} />
-      <span className="switch-state" aria-hidden="true">
-        {engaged ? "ON" : "OFF"}
-      </span>
-    </button>
+    <MotorSwitch label={label} icon={icon} engaged={engaged} disabled={!state.armed} onClick={() => run(send)} />
   );
 
   return (
@@ -138,10 +167,10 @@ export default function HelmControls({
             <ButtonFace icon={<SpeedDownIcon />} label="SPEED −" />
           </button>
           <div className={`speed-readout ${state.motor.prop_on ? "running" : ""}`}>
-            <strong>{state.motor.speed.toFixed(1)}</strong>
-            <span className="speed-scale" aria-hidden="true">
-              <i style={{ width: `${Math.max(0, Math.min(100, state.motor.speed * 10))}%` }} />
-            </span>
+            <strong>
+              <Figure text={state.motor.speed.toFixed(1)} />
+            </strong>
+            <SpeedGauge speed={state.motor.speed} />
           </div>
           <button type="button" className="btn speed-btn" disabled={!state.armed} onClick={() => run(() => api.motor("speed-up"))}>
             <ButtonFace icon={<SpeedUpIcon />} label="SPEED +" />

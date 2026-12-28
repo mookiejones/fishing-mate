@@ -8,6 +8,7 @@ import App from "./App";
 import { applyTheme, readThemeMode, resolveTheme } from "./theme/theme";
 import "./theme/tokens.css";
 import "./styles.css";
+import "./motion.css";
 
 applyTheme(resolveTheme(readThemeMode(), new Date()));
 
