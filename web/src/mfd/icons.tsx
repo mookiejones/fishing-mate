@@ -251,3 +251,109 @@ export function FlowIcon({ glyph }: { glyph: { solid: string; line: string } }) 
     </Icon>
   );
 }
+
+/** Two links of anchor chain: what joins this screen to the motor. */
+export function LinkIcon() {
+  return (
+    <Icon>
+      <g transform="rotate(-45 12 12)">
+        <path d="M9.8 7.2H5.6a4.8 4.8 0 0 0 0 9.6h4.2M14.2 7.2h4.2a4.8 4.8 0 0 1 0 9.6h-4.2M7 12h10" />
+      </g>
+    </Icon>
+  );
+}
+
+/** A satellite, with its signal coming down. */
+export function GpsIcon() {
+  return (
+    <Icon>
+      <g transform="translate(14.2 9.4) rotate(45)">
+        <path d="M-3.2-3.4h6.4v7h-6.4zM-11.4-3.2h6.2v6.4h-6.2zM5.2-3.2h6.2v6.4H5.2z" {...SOLID} />
+        <path d="M-6 0H6" strokeWidth="1.8" />
+      </g>
+      <path d="M1.4 13.6a9 9 0 0 0 9 9M1.4 18.4a4.2 4.2 0 0 0 4.2 4.2" strokeWidth="2.2" />
+    </Icon>
+  );
+}
+
+/** A lead line: the weight that was swung overboard to find the depth. */
+export function DepthIcon() {
+  return (
+    <Icon>
+      <path d="M1.5 3.2h7M15.5 3.2h7" />
+      <path d="M12 .8v10" strokeWidth="2.2" />
+      <path d="M9.6 9.8h4.8l1.8 8.4H7.8z" {...SOLID} />
+      <path d="M1.5 21.8h21" />
+    </Icon>
+  );
+}
+
+/** The pole on its two arms, off the transom. */
+export function PoleIcon() {
+  return (
+    <Icon>
+      <path d="M18.4 1v22" strokeWidth="3" />
+      <path d="M5 17.6 18.4 11M5 12 18.4 5.4" strokeWidth="2.2" />
+      <path d="M1.5 8.6h4.6v12.6H1.5z" {...SOLID} />
+    </Icon>
+  );
+}
+
+/** A bow-mount motor from the side: head, shaft, lower unit, prop. */
+export function MotorIcon() {
+  return (
+    <Icon>
+      <path d="M3.4 3.4A2.6 2.6 0 0 1 6 .8h9.6v5.6H3.4z" {...SOLID} />
+      <path d="M10.6 5.6v9" strokeWidth="3" />
+      <path d="M1 17.2c1.6-2.6 3.8-3.6 6.6-3.6h9.6l1.8 1.8v3.6l-1.8 1.8H7.6C4.8 20.8 2.6 19.8 1 17.2z" {...SOLID} />
+      <path d="M21 11v12.4" strokeWidth="2.8" />
+      <path d="M18 17.2h3" strokeWidth="2.2" />
+    </Icon>
+  );
+}
+
+/** A mast sending in both directions. */
+export function SignalIcon() {
+  return (
+    <Icon>
+      <circle cx="12" cy="8" r="2.7" {...SOLID} />
+      <path d="M12 9v14" />
+      <path d="M6.8 13.2a7.3 7.3 0 0 1 0-10.4M17.2 2.8a7.3 7.3 0 0 1 0 10.4" />
+    </Icon>
+  );
+}
+
+export function CameraIcon() {
+  return (
+    <Icon {...SOLID}>
+      <path fillRule="evenodd" d="M1 6h5.4l2-3h7.2l2 3H23v15H1zM12 8.6a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z" />
+      <circle cx="12" cy="13.4" r="2.3" />
+    </Icon>
+  );
+}
+
+/** Two sliders: calibration. */
+export function TuneIcon() {
+  return (
+    <Icon>
+      <path d="M1.5 7h21M1.5 17h21" />
+      <path d="M13.6 2.6H18v8.8h-4.4zM6 12.6h4.4v8.8H6z" {...SOLID} />
+    </Icon>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <Icon strokeWidth={3.6}>
+      <path d="M2.6 12.8 9 19.2 21.6 5.4" />
+    </Icon>
+  );
+}
+
+export function ChevronIcon() {
+  return (
+    <Icon strokeWidth={3.6}>
+      <path d="M3.4 7.6 12 16.2l8.6-8.6" />
+    </Icon>
+  );
+}
