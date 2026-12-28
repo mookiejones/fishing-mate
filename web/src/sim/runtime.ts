@@ -63,7 +63,8 @@ export class BrowserSim {
   private inspectorListeners: InspectorListener[] = [];
   private readonly now: () => number;
   private readonly persistConfig: boolean;
-  private batteryV = 12.7;
+  // Browser-sim BATT models the bow LiTime 36V 50Ah LiFePO4 (12S) that feeds the trolling motor.
+  private batteryV = 40.2;
 
   constructor(options: BrowserSimOptions = {}) {
     this.now = options.now ?? (() => (typeof performance !== "undefined" ? performance.now() / 1000 : Date.now() / 1000));
@@ -177,7 +178,7 @@ export class BrowserSim {
       steer_hold: this.steerDir,
       battery: {
         voltage: this.batteryV,
-        percent: Math.max(0, Math.min(100, ((this.batteryV - 11.6) / (12.8 - 11.6)) * 100)),
+        percent: Math.max(0, Math.min(100, ((this.batteryV - 36.0) / (40.8 - 36.0)) * 100)),
       },
     };
   }
@@ -429,7 +430,7 @@ export class BrowserSim {
 
   private drainBattery(dt: number): void {
     const load = (this.motor.prop_on ? 0.012 * (0.3 + this.motor.speed / 10) : 0.001) * dt;
-    this.batteryV = Math.max(11.8, this.batteryV - load);
+    this.batteryV = Math.max(36.4, this.batteryV - load * 3);
   }
 
   private maybePoll(): void {

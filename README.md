@@ -72,6 +72,7 @@ flowchart TB
 - **Jetson Orin Nano 8GB + CAN HAT** mount on standoffs on the box inner mounting plate. Skip tight snap-on inner cases that block GPIO HAT clearance.
 - One extra bottom gland / **M12 bulkhead** brings in the NMEA 2000 drop from the Simrad GO X SE 9 backbone: **`CAN_H`, `CAN_L`, and `GND` only**. Leave NMEA 2000 12V **`NET-S` disconnected**. No 120-ohm terminator on that drop (the backbone already has terminators).
 - Wireless Bluetooth Classic SPP to the bow Minn Kota Riptide i-Pilot — no wires to the bow.
+- **Never power the Jetson or cameras from the bow battery.** The bow battery is a **LiTime 36V 50Ah** LiFePO4 that feeds **only** the 36V Minn Kota Riptide trolling motor. At full charge it is above the 9–40V input limit of the 12V→19V converter. All electronics stay on the stern 12V system.
 - The bench RS485 CAN HAT (`MCP2515` + `SIT65HVD230DR`) is **non-isolated**. An isolated CAN transceiver is the recommended marine upgrade path.
 
 ### Power budget

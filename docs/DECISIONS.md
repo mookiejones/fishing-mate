@@ -6,11 +6,21 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
-## 2026-12-27 — LiTime bow battery over BLE (read-only), separate USB Bluetooth adapter recommended
+## 2026-12-27 — Bow LiTime battery is 36V, trolling-motor-only; never feed the Jetson from it
 
-- **How the battery is read:** The LiTime Android app (`com.litime.ble` 3.3.0) reads the LiTime 12V 50Ah bow battery **directly over Bluetooth Low Energy**, not through the cloud. It uses GATT service `FFE0`, notifications on `FFE1`, writes on `FFE2`, no pairing, and status query `00 00 04 01 13 55 AA 17`. Protocol notes: [`litime-battery-ble.md`](litime-battery-ble.md). Not yet tested on Charles's battery.
+- **Correction (confirmed by Charles):** The bow battery is a **LiTime 36V 50Ah LiFePO4** with a Bluetooth BMS, **not 12V**. Earlier notes that called it 12V 50Ah were wrong and are corrected.
+- **Trolling-motor-only:** The **36V Minn Kota Riptide trolling motor is the only load** on this battery. Nothing else is connected to it.
+- **Never power the Jetson from the bow battery:** The Jetson, cameras, and other electronics stay on the **stern 12V** system (starboard house feed → fused switch → 12V→19V DC-DC converter). A fully charged 36V (12S) LiFePO4 pack is above the converter's **9–40V** input limit, so the bow battery must never feed the Jetson or the converter.
+- **Identification:** In the LiTime app the battery is named `36050BNN100-B02817`, which matches the app's second scan pattern, so it most likely advertises as `L-36050BNN100-B02817` (*unverified*). An app reading of 40.2 V, 0.0 A, 99% SOC, 49.5 Ah points to a 12-cell pack, so the 105-byte V1 reply is expected (*unverified*). Details: [`litime-battery-ble.md`](litime-battery-ble.md#charless-battery).
+- **Occasional reads, not constant monitoring (Charles, 2026-12-27):** The battery does not need constant monitoring like the trolling motor. The battery poller does an **occasional connect, read once (`0x13`), and disconnect**, about every **60–120 s** (configurable). It does **not** hold a persistent connection or poll every 5 s.
+- **Yield to the trolling motor:** The poller **skips or defers reads while the trolling motor is actively steering or i-Pilot traffic is busy**, and it **never delays or blocks i-Pilot commands**. The i-Pilot safety guardrails (steer hold/release watchdog, link-loss reconnect, no pipelining) are unaffected.
+- **Separate USB Bluetooth dongle is optional (supersedes "recommended" below):** Start the battery reader on the **onboard radio**. Add a dongle (for example **RTL8761B**, Bluetooth 5, external antenna) only if testing shows i-Pilot dropouts or weak range to the bow.
+
+## 2026-12-27 — LiTime bow battery over BLE (read-only), separate USB Bluetooth adapter recommended (dongle recommendation superseded: now optional, see the entry above)
+
+- **How the battery is read:** The LiTime Android app (`com.litime.ble` 3.3.0) reads the LiTime 36V 50Ah bow battery (corrected from 12V on 2026-12-27; see the entry above) **directly over Bluetooth Low Energy**, not through the cloud. It uses GATT service `FFE0`, notifications on `FFE1`, writes on `FFE2`, no pairing, and status query `00 00 04 01 13 55 AA 17`. Protocol notes: [`litime-battery-ble.md`](litime-battery-ble.md). Not yet tested on Charles's battery.
 - **Recommendation (proposed, not yet built):** Add a **read-only** `bleak` poller on the Jetson that publishes `electrical.batteries.bow.*` to Signal K. It sends only the `0x13` status query (optionally `0x16`/`0x43` reads). It never sends discharge/charge MOSFET (`0x0A`–`0x0D`), shutdown (`0x60`), heating, or OTA commands, because turning discharge off would cut bow power, including the trolling motor.
-- **Recommendation (proposed):** Put the battery BLE reader on its **own USB Bluetooth adapter** so BLE scans and connections do not share the radio with the safety-critical Minn Kota i-Pilot Bluetooth Classic SPP link (steer hold/release watchdog, link-loss reconnect, no pipelining). If one radio must be shared, poll slowly and verify i-Pilot latency and watchdog behavior first.
+- **Recommendation (proposed; superseded 2026-12-27, dongle now optional):** Put the battery BLE reader on its **own USB Bluetooth adapter** so BLE scans and connections do not share the radio with the safety-critical Minn Kota i-Pilot Bluetooth Classic SPP link (steer hold/release watchdog, link-loss reconnect, no pipelining). If one radio must be shared, poll slowly and verify i-Pilot latency and watchdog behavior first.
 - **Privacy:** The battery Bluetooth address stays in gitignored `local-config/`. Docs use `AA:BB:CC:DD:EE:FF`. No APK, decompiled app code, or captures in the repo.
 
 ## 2026-12-22 — Jetson Orin Nano boat deploy, starboard-stern dry box, and home/dock updates

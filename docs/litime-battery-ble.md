@@ -1,6 +1,18 @@
-# LiTime 12V 50Ah bow battery — Bluetooth LE protocol
+# LiTime 36V 50Ah bow battery — Bluetooth LE protocol
 
-How the LiTime Android app reads the bow battery, and how Fishing Mate can read the same data on the Jetson Orin Nano. Written for Charles's **LiTime 12V 50Ah LiFePO4** in the bow.
+How the LiTime Android app reads the bow battery, and how Fishing Mate can read the same data on the Jetson Orin Nano. Written for Charles's **LiTime 36V 50Ah LiFePO4** in the bow.
+
+## Charles's battery
+
+Confirmed by Charles on 2026-12-27:
+
+- **Battery:** LiTime **36V 50Ah** LiFePO4 with a Bluetooth BMS, mounted in the bow. It is a **36V** pack, not 12V.
+- **Loads:** the **36V Minn Kota Riptide trolling motor is the only load**. Nothing else is connected to this battery.
+- **Never a power source for electronics:** this battery must **never** power the Jetson, cameras, or other electronics. At full charge a 36V (12S) LiFePO4 pack is above the **9–40V** input limit of the 12V→19V converter. The Jetson and cameras stay on the **stern 12V** system.
+- **Name in the LiTime app:** `36050BNN100-B02817`. This matches the app's second scan pattern, `[L]-[0-9A-Za-z]{11}-[A-Z][0-9]{5}`, so the battery most likely advertises over BLE as **`L-36050BNN100-B02817`** (*unverified* until a live scan).
+- **App reading (screenshot):** **40.2 V**, **0.0 A**, **99%** SOC, **49.5 Ah** capacity. 40.2 V ÷ 12 ≈ 3.35 V per cell, which points to a **12-cell (12S)** pack.
+- **Expected reply variant:** most likely the **12-cell, 105-byte V1** status reply (V1 has 16 cell slots, enough for 12 cells) (*unverified*). Expect 12 non-zero cell voltages and the rest of the 16 slots at 0.
+- **Still to confirm live:** the advertised name, the reply length, and the cell count. See the [live test checklist](#8-live-test-checklist-charless-battery).
 
 **Status:** reverse-engineered from the app plus cross-checked against open-source projects. **Not yet tested against Charles's battery.** Items marked *unverified* need a live BLE session on the boat or bench.
 
@@ -95,7 +107,7 @@ All simple commands are 8 bytes: `00 00 04 01 <cmd> 55 AA <sum>`.
 
 ## 5. Status response (`0x13`) fields
 
-The app picks the layout by frame length (`C13::resultFormat`): **105 bytes → V1**, **153 bytes → V2**. Any other length is parsed as V1. A 12V 50Ah battery is expected to answer with V1 (*unverified*).
+The app picks the layout by frame length (`C13::resultFormat`): **105 bytes → V1**, **153 bytes → V2**. Any other length is parsed as V1. Charles's 36V 50Ah battery is most likely a 12-cell pack and is expected to answer with the 105-byte V1 frame (*unverified*).
 
 ### V1 layout (105-byte frame, 16 cell slots, 5 temperature slots)
 
@@ -103,7 +115,7 @@ The app picks the layout by frame length (`C13::resultFormat`): **105 bytes → 
 |---|---|---|---|---|
 | 8–11 | uint32 LE | `outputVoltage` | Output / terminal voltage (calledit: "measured total voltage") | mV → V ÷ 1000 |
 | 12–15 | uint32 LE | `batteryVoltage` | Pack voltage (calledit: "cells added together"). **The app displays this one as the battery voltage.** | mV → V ÷ 1000 |
-| 16–47 | 16 × uint16 LE | `battery1Voltage`…`battery16Voltage` | Cell voltages. Unused slots are 0. 12V LiFePO4 = 4 cells. | mV → V ÷ 1000 |
+| 16–47 | 16 × uint16 LE | `battery1Voltage`…`battery16Voltage` | Cell voltages. Unused slots are 0. 12V LiFePO4 = 4 cells; Charles's 36V LiFePO4 is expected to be 12 cells, so slots 13–16 should read 0 (*unverified*). | mV → V ÷ 1000 |
 | 48–51 | **int32 LE** | `current` | Pack current. Community: **negative = discharging**, positive = charging. | mA → A ÷ 1000 |
 | 52–53 | int16 LE | `temperature1` | Temperature 1 (community: cell temperature) | °C |
 | 54–55 | int16 LE | `temperature2` | Temperature 2 (community: MOSFET temperature) | °C |
@@ -161,7 +173,8 @@ Live battery data comes **straight from the battery over BLE**. The cloud (`api.
 
 1. **Discover.** `bleak` scan, keep names matching `^LT-` or the `L-…` pattern above. Store the address only in gitignored `local-config/`. Docs and logs use `AA:BB:CC:DD:EE:FF`.
 2. **Connect** without pairing. Subscribe to FFE1 notifications. Write to FFE2 (fall back to FFE1).
-3. **Poll** `0x13` every 10–30 s (the app uses 5 s; battery state changes slowly). Send one request at a time and wait for the full response. No pipelining.
+3. **Read occasionally, then disconnect** (Charles's decision, 2026-12-27). The battery does not need constant monitoring like the trolling motor. Each cycle: **connect, read once** (one `0x13` status query), **disconnect**. Repeat about every **60–120 s**, with the interval configurable. Do **not** hold a persistent connection, and do not poll every 5 s like the app does. Send one request at a time and wait for the full response. No pipelining. Disconnecting after each read also frees the BMS for the phone app, since only one BLE central can connect at a time.
+   - **Yield to the trolling motor.** Skip or defer a battery read while the trolling motor is actively steering or i-Pilot traffic is busy. The battery reader runs independently and **never delays or blocks i-Pilot commands**; a deferred read simply happens later.
 4. **Reassemble** notifications into a buffer. A frame is complete when `len == length_field + 4`. Drop frames whose status byte != 0 or whose checksum fails. Pick V1/V2 by length.
 5. **Publish** Signal K deltas (reuse `daemon/signalk.py` `format_delta`) under `electrical.batteries.bow`:
 
@@ -171,7 +184,7 @@ Live battery data comes **straight from the battery over BLE**. The cloud (`api.
 | `electrical.batteries.bow.current` | current (48) | mA → A. Signal K battery current is **+ve = charging**, same sign as the BMS if the community sign is right. Verify. |
 | `electrical.batteries.bow.capacity.stateOfCharge` | SOC (90) | % → ratio ÷ 100 |
 | `electrical.batteries.bow.capacity.stateOfHealth` | SOH (92) | % → ratio ÷ 100 |
-| `electrical.batteries.bow.capacity.remaining` | remaining (62) | Signal K unit is **J**: Ah × 3600 × nominal V |
+| `electrical.batteries.bow.capacity.remaining` | remaining (62) | Signal K unit is **J**: Ah × 3600 × nominal V (38.4 V for the 36V / 12S pack, not 12.8 V) |
 | `electrical.batteries.bow.capacity.actual` | full capacity (64) | Ah → J as above |
 | `electrical.batteries.bow.temperature` | temperature1 (52) | °C → K (+273.15) |
 | `electrical.batteries.bow.temperature.mosfet` *(custom sub-path)* | temperature2 (54) | °C → K |
@@ -180,19 +193,19 @@ Live battery data comes **straight from the battery over BLE**. The cloud (`api.
 | `electrical.batteries.bow.bms.protection`, `.fault`, `.dischargeEnabled` *(custom)* | 76, 80, 68 | decoded text / bool |
 
    Signal K capacity is in joules and temperature in kelvin. Ah and °C can also go on custom paths for the Helm display.
-6. **Link loss.** On disconnect or timeout, mark the battery data stale, disconnect cleanly, and reconnect with backoff. Never send a write command while recovering.
-7. **Bluetooth coexistence with the i-Pilot.** The i-Pilot link is Bluetooth Classic SPP and carries safety-critical motor control (steer hold/release watchdog, link-loss reconnect, no pipelining). BLE scanning and connections on the same radio share airtime and the controller. **Recommendation:** give the battery reader its own USB Bluetooth adapter (for example a CSR8510 or Intel AX210 dongle on a short USB extension outside the dry box) and pin bleak to it (`adapter="hci1"` on Linux). Keep `hci0` for the i-Pilot. If one radio must be shared, keep the battery poll slow (≥ 30 s), avoid continuous scanning, and confirm that i-Pilot latency and the watchdog are unaffected before using it on the water.
+6. **Link loss.** If a connect, read, or disconnect fails or times out, mark the battery data stale, disconnect cleanly, and try again on a later cycle with backoff (still only when i-Pilot traffic allows). Never send a write command while recovering.
+7. **Bluetooth coexistence with the i-Pilot.** The i-Pilot link is Bluetooth Classic SPP and carries safety-critical motor control (steer hold/release watchdog, link-loss reconnect, no pipelining). BLE scanning and connections on the same radio share airtime and the controller. The occasional connect/read/disconnect cycle above keeps battery radio use small. **Separate USB Bluetooth dongle: optional** (Charles's decision, 2026-12-27). **Start on the onboard radio** (`hci0`, shared with the i-Pilot). Add a dongle (for example an **RTL8761B**, Bluetooth 5, with an external antenna, on a short USB extension outside the dry box) **only if testing shows i-Pilot dropouts or weak range to the bow**. If a dongle is added, pin bleak to it (`adapter="hci1"` on Linux) and keep `hci0` for the i-Pilot. Either way, avoid continuous scanning and confirm that i-Pilot latency and the watchdog are unaffected before using the reader on the water.
 8. **Debug.** Any poller script or service gets VS Code configs (`.vscode/launch.json`, `.vscode/tasks.json`) like the rest of the repo.
 9. **Tests.** Unit-test the frame builder checksum, reassembly, checksum rejection, and V1/V2 parsing with synthetic frames built in the test. Do not commit captured frames from the real battery.
 
 ## 8. Live test checklist (Charles's battery)
 
-- [ ] Scan: record the advertised name pattern and whether `0xFFE0` is advertised (keep the address out of the repo).
+- [ ] Scan: confirm the advertised name (expected `L-36050BNN100-B02817`, from the app name `36050BNN100-B02817`) and whether `0xFFE0` is advertised (keep the address out of the repo).
 - [ ] Check manufacturer data company `0xB0B4`, byte 6: is the password feature on?
 - [ ] Connect without pairing; list services; confirm FFE0 / FFE1 / FFE2.
-- [ ] Send `0x13`; confirm response length (105 = V1, 153 = V2), status byte 0, checksum.
+- [ ] Send `0x13`; confirm response length (105 = V1, 153 = V2; expected 105), status byte 0, checksum, and that 12 cell slots are non-zero.
 - [ ] Compare voltage, current, SOC, temperatures, and cell voltages with the LiTime app screen.
 - [ ] Confirm current sign while charging and while running the trolling motor.
 - [ ] Confirm which temperature slot is the cell and which is the MOSFET.
-- [ ] Check range from the stern dry box to the bow battery; decide on the USB adapter.
-- [ ] With the battery poller running, check i-Pilot link latency and watchdog behavior.
+- [ ] Check range from the stern dry box to the bow battery on the onboard radio; add the optional USB dongle only if range is weak or the i-Pilot drops out.
+- [ ] With the battery reader running its occasional connect/read/disconnect cycle, check i-Pilot link latency and watchdog behavior, including while steering is held.
