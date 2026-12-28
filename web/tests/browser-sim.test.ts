@@ -138,6 +138,28 @@ test("physics thrust, Spot-Lock hold, and Signal K delta stay consistent", () =>
   assert.ok(paths.includes("fishingMate.powerPole.state"));
 });
 
+test("browser sim bow battery reports 36V LiFePO4 values and drains under thrust", () => {
+  const { sim } = makeSim();
+  const idle = sim.snapshot().battery;
+  assert.ok(idle);
+  assert.ok(idle.voltage > 39 && idle.voltage < 41);
+  assert.ok(idle.percent > 90);
+  assert.equal(idle.full_ah, 50);
+  assert.equal(idle.discovery_state, "connected");
+  assert.ok((idle.cell_min_v ?? 0) > 3.2);
+  sim.arm();
+  sim.motorCommand("prop");
+  for (let i = 0; i < 8; i += 1) sim.motorCommand("speed-up");
+  sim.tick(2);
+  const loaded = sim.snapshot().battery;
+  assert.ok(loaded);
+  assert.ok((loaded.current ?? 0) < -1);
+  assert.equal(loaded.discharging, true);
+  assert.ok((loaded.power_w ?? 0) < 0);
+  assert.ok((loaded.remaining_ah ?? 50) < (idle.remaining_ah ?? 0));
+  assert.ok(loaded.voltage < idle.voltage);
+});
+
 test("prop speed stays within 0–10 and i-Pilot commands apply sequentially", () => {
   const motor = new SimulatedMotor();
   for (let i = 0; i < 25; i += 1) motor.apply(Cmd.SPEED_UP);

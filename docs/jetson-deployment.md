@@ -99,7 +99,7 @@ Edit `local-config/config.yaml` on the Jetson only:
 - Keep `mode: mock` until read-only i-Pilot telemetry is proven.
 - Put the paired motor address in `mac:` locally. Docs use `AA:BB:CC:DD:EE:FF`.
 - Point camera URLs at the Reolink RTSP streams. Do not commit passwords.
-- For the bow LiTime battery, set `litime.mode: live` and `litime.name` (expected `L-36050BNN100-B02817`) or `litime.address` after a local scan. Leave `litime.adapter: hci0` unless an optional USB Bluetooth dongle is installed.
+- The LiTime reader auto-discovers the bow battery after deploy. Leave `litime.name` / `litime.address` empty unless you need to pin a device. Leave `litime.adapter: hci0` unless an optional USB Bluetooth dongle is installed. The systemd unit sets live mode.
 
 `local-config/` is gitignored. `git pull` during updates does not replace it.
 
@@ -116,7 +116,7 @@ The live script:
 2. Creates `local-config/` from `config.example.yaml` only when missing.
 3. Records the current commit as last-known-good in `local-config/boat-rollback-state`.
 4. Runs `docker compose --profile boat up -d --build`.
-5. Creates a host `.venv`, installs `fishing-mate[daemon,ble]`, and installs/enables `fishing-mate-litime.service` when `systemctl` and sudo are available.
+5. Creates a host `.venv`, installs `fishing-mate[daemon,ble]`, and installs/enables `fishing-mate-litime.service` (live auto-discovery, no CLI step).
 6. Waits for daemon `/api/health`, the Helm UI on port 80, and Signal K on port 3000.
 
 From a Mac on the same network:
@@ -199,20 +199,16 @@ Today the Jetson builds images locally (`docker compose --profile boat up -d --b
 
 A later improvement is to publish **linux/arm64** images to GitHub Container Registry (`ghcr.io/mookiejones/fishing-mate-…`) from CI, then have `update-boat.sh` pull those tags instead of compiling on the Orin Nano. That would shorten dockside updates. It is **not** implemented yet: no GHCR workflow, no boat-side registry login, and no change to the manual home/dock update rule.
 
-## LiTime bow battery live test (read-only)
+## LiTime bow battery (zero-touch, read-only)
 
-Disconnect the phone LiTime app first. The BMS accepts one BLE central at a time. This path never sends motor commands and never writes battery MOSFET/shutdown/password frames.
+Disconnect the phone LiTime app first. The BMS accepts one BLE central at a time. Deploy or update, then look at the battery data on Helm (`BATT` chip) or daemon `/api/state`. No scan/read CLI is required.
 
 ```bash
-cd ~/fishing-mate
-.venv/bin/python -m fishing_mate.litime scan --live --show-address
-# copy the advertised name (expected L-36050BNN100-B02817) into local-config/config.yaml
-# set litime.mode: live
-.venv/bin/python -m fishing_mate.litime read --live
-sudo systemctl status fishing-mate-litime.service
+scripts/deploy-jetson.sh
+# or later: scripts/update-boat.sh
 ```
 
-`--show-address` prints the BLE address on the Jetson terminal only. Do not paste it into the repo. Full checklist: [`litime-battery-ble.md`](litime-battery-ble.md#8-live-test-checklist-charless-battery).
+The optional diagnostic CLI remains available if a live read needs a closer look. It never writes MOSFET/shutdown/password frames. Full checklist: [`litime-battery-ble.md`](litime-battery-ble.md#8-live-test-checklist-charless-battery).
 
 ## Related docs
 

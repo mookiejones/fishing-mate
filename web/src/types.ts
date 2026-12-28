@@ -61,8 +61,37 @@ export interface DaemonState {
   };
   recorder: { enabled: boolean; path: string | null };
   steer_hold: string | null;
-  battery?: { voltage: number; percent: number };
+  battery?: BatteryState;
+  litime?: {
+    state: string;
+    name?: string | null;
+    address?: string | null;
+    password_required?: boolean;
+    stale?: boolean;
+  };
   transport?: "live" | "browser-sim";
+}
+
+export interface BatteryState {
+  voltage: number;
+  percent: number;
+  current?: number;
+  power_w?: number;
+  remaining_ah?: number;
+  full_ah?: number;
+  cell_min_v?: number | null;
+  cell_max_v?: number | null;
+  temperature_c?: number | null;
+  cycles?: number;
+  protection?: string[];
+  alarm?: boolean;
+  fault?: boolean;
+  discovery_state?: string;
+  charging?: boolean;
+  discharging?: boolean;
+  age_s?: number;
+  stale?: boolean;
+  password_required?: boolean;
 }
 
 export interface InspectorEvent {

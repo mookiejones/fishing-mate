@@ -184,3 +184,36 @@ def battery_delta(
 
 def stale_delta(*, unavailable: bool = False) -> dict[str, Any]:
     return format_delta(stale_values(unavailable=unavailable), source_label=SOURCE_LABEL)
+
+
+def discovery_delta(state: str, *, name: str | None = None) -> dict[str, Any]:
+    notify_state = {
+        "searching": "alert",
+        "found": "normal",
+        "connected": "normal",
+        "stale": "warn",
+        "password-protected": "alarm",
+    }.get(state, "alert")
+    label = name or "bow battery"
+    message = {
+        "searching": "Searching for the bow LiTime battery",
+        "found": f"Found {label}",
+        "connected": f"Reading {label}",
+        "stale": "Bow LiTime battery data stale",
+        "password-protected": "Bow LiTime battery requires a connection password",
+    }.get(state, state)
+    return format_delta(
+        [
+            {"path": "fishingMate.batteries.bow.discovery.state", "value": state},
+            {"path": "fishingMate.batteries.bow.discovery.name", "value": name},
+            {
+                "path": "notifications.electrical.batteries.bow.discovery",
+                "value": {
+                    "state": notify_state,
+                    "method": ["visual"] if notify_state != "normal" else [],
+                    "message": message,
+                },
+            },
+        ],
+        source_label=SOURCE_LABEL,
+    )

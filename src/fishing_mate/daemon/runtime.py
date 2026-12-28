@@ -417,7 +417,30 @@ class Runtime:
             "recorder": self.recorder.status(),
             "steer_hold": self._steer_dir,
             "ipilot_activity": self.ipilot_activity(),
+            "litime": self.litime_status(),
+            "battery": self.battery_status(),
         }
+
+    def litime_status(self) -> dict[str, Any]:
+        """Discovery/read state written by the separate LiTime service."""
+        from fishing_mate.litime.discovery import read_discovery_status
+
+        return read_discovery_status(self.config.path.parent)
+
+    def battery_status(self) -> dict[str, Any] | None:
+        """Helm battery readout from the LiTime status file, if present."""
+        litime = self.litime_status()
+        battery = litime.get("battery")
+        if not isinstance(battery, dict):
+            return None
+        payload = dict(battery)
+        payload["discovery_state"] = litime.get("state")
+        updated = litime.get("updated_at")
+        if isinstance(updated, (int, float)):
+            payload["age_s"] = max(0.0, time.time() - float(updated))
+        payload["stale"] = bool(litime.get("stale") or litime.get("state") == "stale")
+        payload["password_required"] = bool(litime.get("password_required"))
+        return payload
 
     def ipilot_activity(self) -> dict[str, Any]:
         """Snapshot for the LiTime poller. Read-only; never waits on motor I/O."""

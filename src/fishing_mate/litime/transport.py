@@ -204,18 +204,11 @@ class BleakBatteryTransport:
 
     async def _resolve_address(self) -> tuple[str, bool]:
         if self.address:
-            # Still scan briefly so we can report the password advertisement flag.
-            password = False
-            try:
-                for item in await self._scan(min(4.0, self.connect_timeout_s)):
-                    if item.address.upper() == self.address.upper():
-                        password = item.password_required
-                        break
-            except Exception:
-                password = False
-            return self.address, password
+            # Cached or configured address: connect without another scan so
+            # occasional reads stay off the radio except for the GATT session.
+            return self.address, False
         if not self.name:
-            raise TransportError("live LiTime read needs a configured BLE name or address")
+            raise TransportError("live LiTime read needs a discovered or configured BLE device")
         matches = [
             item
             for item in await self._scan(self.connect_timeout_s)

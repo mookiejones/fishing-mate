@@ -10,6 +10,8 @@ const helmControls = readFileSync(join(root, "src/mfd/HelmControls.tsx"), "utf8"
 const poleControls = readFileSync(join(root, "src/mfd/PowerPoleControls.tsx"), "utf8");
 const icons = readFileSync(join(root, "src/mfd/icons.tsx"), "utf8");
 const helm = readFileSync(join(root, "src/views/Helm.tsx"), "utf8");
+const statusStrip = readFileSync(join(root, "src/mfd/StatusStrip.tsx"), "utf8");
+const batteryReadout = readFileSync(join(root, "src/mfd/BatteryReadout.tsx"), "utf8");
 const sim = readFileSync(join(root, "src/views/SimInspector.tsx"), "utf8");
 const floatingDock = readFileSync(join(root, "src/mfd/FloatingDock.tsx"), "utf8");
 
@@ -98,4 +100,18 @@ test("3D Sim Drive and Power-Pole docks hide, drag, clamp, and persist", () => {
   assert.match(css, /\.dock-icon-btn[\s\S]*min-height:\s*44px/);
   assert.match(icons, /export function GripIcon/);
   assert.match(icons, /export function HideIcon/);
+});
+
+test("bow battery chip is touch-sized and opens a detail readout", () => {
+  assert.match(statusStrip, /BatteryReadout/);
+  assert.match(batteryReadout, /BATT/);
+  assert.match(batteryReadout, /SOC/);
+  assert.match(batteryReadout, /DISCHARGE/);
+  assert.match(batteryReadout, /password-protected/);
+  assert.match(icons, /export function BatteryIcon/);
+  assert.match(css, /\.battery-chip[\s\S]*min-height:\s*var\(--touch-secondary\)/);
+  assert.match(css, /\.battery-close[\s\S]*min-height:\s*var\(--touch-secondary\)/);
+  assert.match(css, /\.battery-chip[\s\S]*touch-action:\s*manipulation/);
+  assert.match(css, /\.hud-top \.battery-chip[\s\S]*pointer-events:\s*auto/);
+  assert.match(css, /\.hud-top[\s\S]*z-index:\s*9/);
 });

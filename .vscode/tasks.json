@@ -252,7 +252,7 @@
     {
       "label": "pytest: LiTime battery",
       "type": "shell",
-      "command": "python3 -m pytest -q tests/test_litime_protocol.py tests/test_litime_poller.py tests/test_litime_cli.py",
+      "command": "python3 -m pytest -q tests/test_litime_protocol.py tests/test_litime_poller.py tests/test_litime_cli.py tests/test_litime_discovery.py",
       "options": { "cwd": "${workspaceFolder}" },
       "group": "test",
       "problemMatcher": []

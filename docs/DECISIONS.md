@@ -6,6 +6,14 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
+## 2026-12-28 — LiTime reader is zero-touch with auto-discovery; Helm shows bow battery
+
+- **Zero-touch on the Jetson:** After `scripts/deploy-jetson.sh` or `scripts/update-boat.sh`, `fishing-mate-litime.service` starts in live mode (`FISHING_MATE_LITIME_MODE=live`). Charles does not run a scan/read CLI. The CLI stays an optional diagnostic.
+- **Auto-discovery:** If no address is configured, the service scans for names matching `litime.name_pattern` (default `^(LT-|L-)`). One match wins. Several matches use `preferred_prefix` (default `L-36050BNN100-`) or else the strongest RSSI, and the choice is logged with a scrubbed address. The chosen name/address cache in gitignored `local-config/litime-device.json` and is reused until the device stays unreachable for `cache_unreachable_s` (default 600 s). Scans use the same i-Pilot activity gate as reads.
+- **Dev/sim/CI stay mock** unless live is requested or the Jetson unit sets the live environment.
+- **Helm readout:** Status strip shows SOC % and voltage. A ≥ 48 px chip opens a detail panel (current, power, Ah, cells, temperature, cycles, flags, discovery state, data age). Low SOC and alarms highlight. Browser sim / GitHub Pages feeds the same shape from `web/src/sim/runtime.ts` with 36V 12S drain under trolling-motor thrust.
+- **Unchanged:** Read-only allowlist, occasional connect/read/disconnect, yield to i-Pilot, bow battery never powers the Jetson.
+
 ## 2026-12-28 — Read-only LiTime BLE monitor service
 
 - **Separate process:** The bow-battery reader is `src/fishing_mate/litime/` plus systemd unit `fishing-mate-litime.service`. It is not loaded into the FastAPI i-Pilot daemon, so a BLE connect/read timeout cannot delay steer hold/release, the 1.25 s link watchdog, or reconnect.

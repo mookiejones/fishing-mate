@@ -64,7 +64,11 @@ export class BrowserSim {
   private readonly now: () => number;
   private readonly persistConfig: boolean;
   // Browser-sim BATT models the bow LiTime 36V 50Ah LiFePO4 (12S) that feeds the trolling motor.
-  private batteryV = 40.2;
+  private batteryAh = 49.5;
+  private batteryV = 36.0 + (49.5 / 50) * (40.8 - 36.0);
+  private batteryCurrentA = 0;
+  private batteryCycles = 12;
+  private batteryTempC = 24;
 
   constructor(options: BrowserSimOptions = {}) {
     this.now = options.now ?? (() => (typeof performance !== "undefined" ? performance.now() / 1000 : Date.now() / 1000));
@@ -176,9 +180,13 @@ export class BrowserSim {
       },
       recorder: { enabled: this.recorderEnabled, path: null },
       steer_hold: this.steerDir,
-      battery: {
-        voltage: this.batteryV,
-        percent: Math.max(0, Math.min(100, ((this.batteryV - 36.0) / (40.8 - 36.0)) * 100)),
+      battery: this.batterySnapshot(),
+      litime: {
+        state: "connected",
+        name: "L-36050BNN100-B02817",
+        address: "AA:BB:CC:DD:EE:FF",
+        password_required: false,
+        stale: false,
       },
     };
   }
@@ -428,9 +436,41 @@ export class BrowserSim {
     this.motor.gps_unix_time = Math.floor(Date.now() / 1000);
   }
 
+  private batterySnapshot(): NonNullable<DaemonState["battery"]> {
+    const percent = Math.max(0, Math.min(100, (this.batteryAh / 50) * 100));
+    const cell = this.batteryV / 12;
+    return {
+      voltage: this.batteryV,
+      percent,
+      current: this.batteryCurrentA,
+      power_w: this.batteryV * this.batteryCurrentA,
+      remaining_ah: this.batteryAh,
+      full_ah: 50,
+      cell_min_v: cell - 0.008,
+      cell_max_v: cell + 0.006,
+      temperature_c: this.batteryTempC,
+      cycles: this.batteryCycles,
+      protection: [],
+      alarm: false,
+      fault: false,
+      discovery_state: "connected",
+      charging: this.batteryCurrentA > 0.05,
+      discharging: this.batteryCurrentA < -0.05,
+      age_s: 0,
+      stale: false,
+      password_required: false,
+    };
+  }
+
   private drainBattery(dt: number): void {
-    const load = (this.motor.prop_on ? 0.012 * (0.3 + this.motor.speed / 10) : 0.001) * dt;
-    this.batteryV = Math.max(36.4, this.batteryV - load * 3);
+    // 36V trolling motor: idle draw ~0.4 A, thrust scales toward ~45 A at speed 10.
+    const thrust = this.motor.prop_on ? 0.4 + 4.5 * this.motor.speed : 0;
+    this.batteryCurrentA = thrust === 0 ? 0 : -thrust;
+    this.batteryAh = Math.max(0.5, this.batteryAh - (thrust * dt) / 3600);
+    const sag = this.motor.prop_on ? 0.012 * this.motor.speed : 0;
+    const socV = 36.0 + (this.batteryAh / 50) * (40.8 - 36.0);
+    this.batteryV = Math.max(36.4, socV - sag);
+    this.batteryTempC = 24 + (this.motor.prop_on ? this.motor.speed * 0.35 : 0);
   }
 
   private maybePoll(): void {
