@@ -31,7 +31,10 @@
         "tests/annunciator.test.ts",
         "tests/instrument.test.ts",
         "tests/touch-ergonomics.test.ts",
-        "tests/steer-hold.test.ts"
+        "tests/steer-hold.test.ts",
+        "tests/chips.test.ts",
+        "tests/figure.test.ts",
+        "tests/motion.test.ts"
       ],
       "console": "integratedTerminal"
     },
