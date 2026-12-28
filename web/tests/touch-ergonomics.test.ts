@@ -6,20 +6,29 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const css = readFileSync(join(root, "src/styles.css"), "utf8");
+const tokens = readFileSync(join(root, "src/theme/tokens.css"), "utf8");
 const helmControls = readFileSync(join(root, "src/mfd/HelmControls.tsx"), "utf8");
 const poleControls = readFileSync(join(root, "src/mfd/PowerPoleControls.tsx"), "utf8");
 const icons = readFileSync(join(root, "src/mfd/icons.tsx"), "utf8");
 const helm = readFileSync(join(root, "src/views/Helm.tsx"), "utf8");
+const masthead = readFileSync(join(root, "src/mfd/Masthead.tsx"), "utf8");
 const statusStrip = readFileSync(join(root, "src/mfd/StatusStrip.tsx"), "utf8");
 const batteryReadout = readFileSync(join(root, "src/mfd/BatteryReadout.tsx"), "utf8");
+const batteryStatus = readFileSync(join(root, "src/status/battery.ts"), "utf8");
 const sim = readFileSync(join(root, "src/views/SimInspector.tsx"), "utf8");
 const floatingDock = readFileSync(join(root, "src/mfd/FloatingDock.tsx"), "utf8");
 
-test("marine touch targets keep primary 56px and secondary 48px", () => {
-  assert.match(css, /--touch-primary:\s*56px/);
-  assert.match(css, /--touch-secondary:\s*48px/);
-  assert.match(css, /--touch-steer:\s*64px/);
-  assert.match(css, /--touch-gap:\s*12px/);
+function px(name: string): number {
+  const match = new RegExp(`--${name}:\\s*(\\d+)px`).exec(tokens);
+  assert.ok(match, `tokens.css has no --${name}`);
+  return Number(match[1]);
+}
+
+test("marine touch targets keep at least 56px primary and 48px secondary", () => {
+  assert.ok(px("touch-primary") >= 56);
+  assert.ok(px("touch-secondary") >= 48);
+  assert.ok(px("touch-steer") >= 64);
+  assert.ok(px("touch-gap") >= 12);
   assert.match(css, /min-height:\s*var\(--touch-primary\)/);
   assert.match(css, /min-height:\s*var\(--touch-secondary\)/);
   assert.match(css, /min-height:\s*var\(--touch-steer\)/);
@@ -31,7 +40,7 @@ test("iPad Safari hold-to-steer protection and slider hit targets are present", 
   assert.match(css, /-webkit-user-select:\s*none/);
   assert.match(css, /-webkit-touch-callout:\s*none/);
   assert.match(css, /height:\s*44px/);
-  assert.match(css, /--touch-thumb:\s*32px/);
+  assert.ok(px("touch-thumb") >= 32);
 });
 
 test("steer pads release on pointer cancel and lost capture", () => {
@@ -103,15 +112,44 @@ test("3D Sim Drive and Power-Pole docks hide, drag, clamp, and persist", () => {
 });
 
 test("bow battery chip is touch-sized and opens a detail readout", () => {
+  assert.match(masthead, /StatusStrip/);
   assert.match(statusStrip, /BatteryReadout/);
   assert.match(batteryReadout, /BATT/);
   assert.match(batteryReadout, /SOC/);
-  assert.match(batteryReadout, /DISCHARGE/);
+  assert.match(batteryReadout, /batteryFlow/);
+  assert.match(batteryStatus, /DISCHARGE/);
   assert.match(batteryReadout, /password-protected/);
   assert.match(icons, /export function BatteryIcon/);
   assert.match(css, /\.battery-chip[\s\S]*min-height:\s*var\(--touch-secondary\)/);
   assert.match(css, /\.battery-close[\s\S]*min-height:\s*var\(--touch-secondary\)/);
   assert.match(css, /\.battery-chip[\s\S]*touch-action:\s*manipulation/);
-  assert.match(css, /\.hud-top \.battery-chip[\s\S]*pointer-events:\s*auto/);
-  assert.match(css, /\.hud-top[\s\S]*z-index:\s*9/);
+});
+
+test("the masthead chip stays tappable above every panel, and overlays never take a touch", () => {
+  const rule = (selector: string) => {
+    const match = new RegExp(`(?:^|\\n)\\${selector} \\{([^}]*)\\}`).exec(css);
+    assert.ok(match, `no ${selector} rule`);
+    return match[1];
+  };
+  const z = (body: string) => Number(/z-index:\s*(\d+)/.exec(body)?.[1] ?? 0);
+  const top = z(rule(".masthead"));
+  assert.doesNotMatch(rule(".masthead"), /pointer-events:\s*none/);
+  for (const selector of [".hud-top", ".floating-dock", ".annunciator", ".battery-panel"]) {
+    assert.ok(z(rule(selector)) < top, `${selector} would cover the masthead`);
+  }
+  assert.ok(z(rule(".steer-edge")) > top);
+  assert.match(rule(".steer-edge"), /pointer-events:\s*none/);
+  assert.match(rule(".hud-top"), /pointer-events:\s*none/);
+});
+
+test("alerts share a cell with the instrument, so they never push a control", () => {
+  assert.match(helm, /<div className="watch">\s*<Annunciator[\s\S]*?<BoatInstrument[\s\S]*?<\/div>/);
+  assert.match(css, /\.instrument \{[^}]*flex:\s*1/);
+  assert.match(css, /\.annunciator \{[^}]*flex:\s*none/);
+});
+
+test("a steer pad is solid only while the boat reports the hold", () => {
+  assert.match(helmControls, /steering === direction \? "confirmed"/);
+  assert.match(css, /\.steer-pad\.held \.plate-face[^}]*fill:\s*var\(--paper\)/);
+  assert.match(css, /\.steer-pad\.confirmed \.plate-face[^}]*fill:\s*var\(--on\)/);
 });

@@ -1,6 +1,11 @@
 import type { ReactNode, SVGProps } from "react";
 
-const STROKE = 1.75;
+/**
+ * Original glyphs, drawn like cut vinyl on a road sign: heavy, square-ended,
+ * readable as silhouettes. No manufacturer's remote or keypad symbols.
+ * Grammar and meanings: docs/ui-design.md.
+ */
+const STROKE = 2.6;
 
 function Icon({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
   return (
@@ -11,8 +16,8 @@ function Icon({ children, ...props }: SVGProps<SVGSVGElement> & { children: Reac
       fill="none"
       stroke="currentColor"
       strokeWidth={STROKE}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinecap="butt"
+      strokeLinejoin="miter"
       aria-hidden="true"
       focusable="false"
       {...props}
@@ -22,150 +27,128 @@ function Icon({ children, ...props }: SVGProps<SVGSVGElement> & { children: Reac
   );
 }
 
+const SOLID = { fill: "currentColor", stroke: "none" } as const;
+
+/** Road-curve chevrons. They march toward the edge only while steering is held. */
 export function SteerLeftIcon() {
   return (
-    <Icon>
-      <path d="M19.2 12H6.2" />
-      <path d="M11.2 6.4 5.4 12l5.8 5.6" />
-      <path d="M18.6 7.2c-2.6.5-4.5 2-5.6 4" />
+    <Icon viewBox="0 0 40 24" {...SOLID}>
+      <path className="chev chev-3" d="M34 1 25 12l9 11h5l-9-11 9-11z" />
+      <path className="chev chev-2" d="M22.5 1 13.5 12l9 11h5l-9-11 9-11z" />
+      <path className="chev chev-1" d="M11 1 2 12l9 11h5L7 12l9-11z" />
     </Icon>
   );
 }
 
 export function SteerRightIcon() {
   return (
-    <Icon>
-      <path d="M4.8 12h13" />
-      <path d="M12.8 6.4 18.6 12l-5.8 5.6" />
-      <path d="M5.4 7.2c2.6.5 4.5 2 5.6 4" />
+    <Icon viewBox="0 0 40 24" {...SOLID}>
+      <path className="chev chev-3" d="M6 1l9 11-9 11H1l9-11L1 1z" />
+      <path className="chev chev-2" d="M17.5 1l9 11-9 11h-5l9-11-9-11z" />
+      <path className="chev chev-1" d="M29 1l9 11-9 11h-5l9-11-9-11z" />
     </Icon>
   );
 }
 
 export function SpeedDownIcon() {
   return (
-    <Icon>
-      <path d="M5.2 12h13.6" />
+    <Icon {...SOLID}>
+      <path d="M3 9.8h18v4.4H3z" />
     </Icon>
   );
 }
 
 export function SpeedUpIcon() {
   return (
-    <Icon>
-      <path d="M5.2 12h13.6" />
-      <path d="M12 5.2v13.6" />
+    <Icon {...SOLID}>
+      <path d="M9.8 3h4.4v6.8H21v4.4h-6.8V21H9.8v-6.8H3V9.8h6.8z" />
     </Icon>
   );
 }
 
 export function PropIcon() {
   return (
-    <Icon>
-      <circle cx="12" cy="12" r="1.9" />
-      <path d="M12 10.1c-1.4-2.2-1.1-5.2.2-6.8 1.7.7 3.1 3.1 2.4 5.8" />
-      <path d="M13.7 13c2.5 1.1 4.4 3.3 4.8 5.1-1.8.7-4.6.2-6.2-1.8" />
-      <path d="M10.3 13c-2.5 1.1-4.4 3.3-4.8 5.1 1.8.7 4.6.2 6.2-1.8" />
+    <Icon {...SOLID}>
+      <g className="prop-blades">
+        {[0, 120, 240].map((turn) => (
+          <path key={turn} transform={`rotate(${turn} 12 12)`} d="M10.4 9.2C7.6 6.6 8 2.4 11.4.8c3.6 1.2 4.8 5 2.9 8.1z" />
+        ))}
+        <circle cx="12" cy="12" r="2.5" />
+      </g>
     </Icon>
   );
 }
 
+/** Position held inside a ring: the same ring the boat plan draws around the locked spot. */
 export function SpotLockIcon() {
   return (
     <Icon>
-      <circle cx="12" cy="4.8" r="1.8" />
-      <path d="M12 6.6v12.6" />
-      <path d="M8 9.8h8" />
-      <path d="M5.4 14.8c.4 3.1 3.1 5.2 6.6 5.2s6.2-2.1 6.6-5.2" />
-      <path d="M5.4 14.8 3.8 17.4" />
-      <path d="M18.6 14.8 20.2 17.4" />
+      <circle cx="12" cy="12" r="7.2" />
+      <path d="M12 .6v5M12 18.4v5M.6 12h5M18.4 12h5" />
+      <circle cx="12" cy="12" r="2.8" {...SOLID} />
     </Icon>
   );
 }
 
+/** Running straight between two rails. */
 export function HeadingLockIcon() {
   return (
-    <Icon>
-      <circle cx="12" cy="13" r="7.6" />
-      <path d="M12 5.4v1.8" />
-      <path d="M12 18.8v1.8" />
-      <path d="M4.4 13h1.8" />
-      <path d="M17.8 13h1.8" />
-      <path d="M12 7.6 14.1 14.2 12 13.1 9.9 14.2 12 7.6Z" fill="currentColor" stroke="none" />
-      <path d="M10.6 3.4h2.8" />
+    <Icon {...SOLID}>
+      <path d="M12 1.5 17.6 9.5h-3.5v13H9.9v-13H6.4z" />
+      <path d="M1.5 4h3v16h-3zM19.5 4h3v16h-3z" />
     </Icon>
   );
 }
 
+/** Gauge pegged at full. */
 export function HighSpeedIcon() {
   return (
     <Icon>
-      <path d="M9.1 9.6c-.2-2.8.4-6.1 1.6-7.2.7 1.6.6 4.6.1 7.1" />
-      <path d="M12.2 9.4c.6-2.9 1.9-5.8 3.3-6.5.3 1.8-.4 4.8-1.6 6.9" />
-      <path d="M8.1 13.1c.2-2.1 1.9-3.6 4.3-3.6 2.7 0 4.6 1.6 4.6 3.8 0 .7-.2 1.3-.5 1.9" />
-      <path d="M7.6 14.6c.3 2.4 2.4 4.1 5.2 4.1 2.2 0 4-.9 4.8-2.4" />
-      <path d="M16.8 16.6c1.5.1 2.8.9 3.4 2.1" />
-      <path d="M8.4 18.6h2.2" />
-      <circle cx="14.3" cy="12.5" r="0.6" fill="currentColor" stroke="none" />
+      <path d="M2.6 19.5a9.7 9.7 0 0 1 15-10.7" />
+      <path d="M18.3 9.3a9.7 9.7 0 0 1 3.1 10.2" strokeWidth="4.6" />
+      <path d="M10.8 19.3 17.6 11.8" strokeWidth="3" />
+      <circle cx="11" cy="19" r="2.7" {...SOLID} />
     </Icon>
   );
 }
 
+/** Up and clear of the bottom. */
 export function StowPoleIcon() {
   return (
-    <Icon>
-      <path d="M8.2 19.4V8.8" />
-      <path d="M6.4 10.6 8.2 8.6 10 10.6" />
-      <path d="M8.2 19.4h3.2" />
-      <path d="M14.6 19.2V7.4" />
-      <path d="M13.2 7.4h2.8l-.5-3.2h-1.8z" />
-      <path d="M13.4 19.2h2.4" />
+    <Icon {...SOLID}>
+      <path d="M12 1 19 9.5h-4.8V17H9.8V9.5H5z" />
+      <path d="M2 20h20v3H2z" />
     </Icon>
   );
 }
 
+/** Down and through the bottom. */
 export function DeployPoleIcon() {
   return (
-    <Icon>
-      <path d="M8.2 4.6v10.6" />
-      <path d="M6.4 13.4 8.2 15.4 10 13.4" />
-      <path d="M8.2 4.6h3.2" />
-      <path d="M14.6 4.8v11.6" />
-      <path d="M13.2 16.4h2.8l-.5 3.2h-1.8z" />
-      <path d="M12.4 20.4h4.4" />
+    <Icon {...SOLID}>
+      <path d="M9.8 1h4.4v13.5H19L12 23l-7-8.5h4.8z" />
+      <path d="M1 9.5h6.3v3H1zM16.7 9.5H23v3h-6.3z" />
     </Icon>
   );
 }
 
 export function GripIcon() {
   return (
-    <Icon>
-      <circle cx="9" cy="7" r="1.15" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="7" r="1.15" fill="currentColor" stroke="none" />
-      <circle cx="9" cy="12" r="1.15" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="12" r="1.15" fill="currentColor" stroke="none" />
-      <circle cx="9" cy="17" r="1.15" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="17" r="1.15" fill="currentColor" stroke="none" />
+    <Icon {...SOLID}>
+      {[6, 12, 18].map((y) => (
+        <g key={y}>
+          <circle cx="8.5" cy={y} r="1.9" />
+          <circle cx="15.5" cy={y} r="1.9" />
+        </g>
+      ))}
     </Icon>
   );
 }
 
 export function HideIcon() {
   return (
-    <Icon>
-      <path d="M7 7l10 10" />
-      <path d="M17 7 7 17" />
-    </Icon>
-  );
-}
-
-export function BatteryIcon() {
-  return (
-    <Icon>
-      <rect x="3.4" y="7.2" width="15.2" height="9.6" rx="1.4" />
-      <path d="M18.6 10.2h1.8v3.6h-1.8" />
-      <path d="M6.2 12h3.2" />
-      <path d="M7.8 10.4v3.2" />
+    <Icon strokeWidth={3}>
+      <path d="M5.5 5.5l13 13M18.5 5.5l-13 13" />
     </Icon>
   );
 }
@@ -173,8 +156,98 @@ export function BatteryIcon() {
 export function ResetDockIcon() {
   return (
     <Icon>
-      <path d="M7.2 8.4A6.2 6.2 0 1 1 6.4 14" />
-      <path d="M7.2 4.8v3.8H11" />
+      <path d="M6.2 8.2A7.2 7.2 0 1 1 5 14" />
+      <path d="M5.6 2.8v6h6" />
+    </Icon>
+  );
+}
+
+/** Fill tracks state of charge, so the level reads without the number. */
+export function BatteryIcon({ percent }: { percent?: number | null }) {
+  const level = percent == null ? 0 : Math.max(0, Math.min(100, percent)) / 100;
+  return (
+    <Icon viewBox="0 0 38 22" strokeWidth={2.4}>
+      <rect x="1.2" y="1.2" width="31.6" height="19.6" rx="2.5" />
+      <path d="M34.5 7h2.5v8h-2.5z" {...SOLID} />
+      {percent == null ? (
+        <path d="M11 11h12" strokeDasharray="3 1.5" />
+      ) : (
+        <rect x="4.2" y="4.2" width={Math.max(1.5, 25.6 * level)} height="13.6" {...SOLID} />
+      )}
+    </Icon>
+  );
+}
+
+export function DayIcon() {
+  return (
+    <Icon>
+      <circle cx="12" cy="12" r="4.6" {...SOLID} />
+      <path d="M12 .8v4M12 19.2v4M.8 12h4M19.2 12h4M4.1 4.1l2.8 2.8M17.1 17.1l2.8 2.8M19.9 4.1l-2.8 2.8M6.9 17.1l-2.8 2.8" />
+    </Icon>
+  );
+}
+
+export function NightIcon() {
+  return (
+    <Icon {...SOLID}>
+      <path d="M21.5 15.2A10 10 0 1 1 9.6 2.3a8 8 0 0 0 11.9 12.9z" />
+    </Icon>
+  );
+}
+
+/** Triangle: act now. */
+export function AlarmIcon() {
+  return (
+    <Icon {...SOLID}>
+      <path fillRule="evenodd" d="M12 1.2 23.6 22H.4zM10.5 8.6l.5 6.6h2l.5-6.6zM10.6 16.9v2.7h2.8v-2.7z" />
+    </Icon>
+  );
+}
+
+/** Diamond, the danger symbol on USCG information boards: know about this. */
+export function CautionIcon() {
+  return (
+    <Icon {...SOLID}>
+      <path fillRule="evenodd" d="M12 .5 23.5 12 12 23.5.5 12zM10.5 6l.5 7.2h2l.5-7.2zM10.6 14.9v2.7h2.8v-2.7z" />
+    </Icon>
+  );
+}
+
+export function LockedIcon() {
+  return (
+    <Icon>
+      <path d="M7 11V7.5a5 5 0 0 1 10 0V11" />
+      <path d="M3.5 10.5h17v12h-17z" {...SOLID} />
+    </Icon>
+  );
+}
+
+export function UnlockedIcon() {
+  return (
+    <Icon>
+      <path d="M7 11V6.3a5 5 0 0 1 9.7-1.7" />
+      <path d="M3.5 10.5h17v12h-17z" {...SOLID} />
+    </Icon>
+  );
+}
+
+/** Feathered arrow, flying the way the wind blows. Points up. */
+export const WIND_GLYPH = {
+  solid: "M12 .5 18 10H6z",
+  line: "M12 9v14.5M12 22.5l7.5-3.3M12 17.6l5.8-2.5",
+};
+
+/** Arrow on a ripple, pointing the way the water sets. Points up. */
+export const CURRENT_GLYPH = {
+  solid: "M12 .5 18 10H6z",
+  line: "M12 9c0 2.5-4.5 2.8-4.5 5s9 2.5 9 4.9S12 21.5 12 24",
+};
+
+export function FlowIcon({ glyph }: { glyph: { solid: string; line: string } }) {
+  return (
+    <Icon>
+      <path d={glyph.solid} {...SOLID} />
+      <path d={glyph.line} />
     </Icon>
   );
 }

@@ -1,84 +1,42 @@
 import { useRef, useState } from "react";
-import CompassRose from "../mfd/CompassRose";
+import Annunciator from "../mfd/Annunciator";
+import BoatInstrument from "../mfd/BoatInstrument";
 import HelmControls from "../mfd/HelmControls";
-import IPilotCluster from "../mfd/IPilotCluster";
 import PowerPoleControls from "../mfd/PowerPoleControls";
 import SafetyBar, { useSafetyBarInset } from "../mfd/SafetyBar";
-import SogGauge from "../mfd/SogGauge";
-import StatusStrip from "../mfd/StatusStrip";
+import { useRefusal, useStaleSeconds, useSteerHold } from "../status/hooks";
+import type { Side } from "../status/steer";
 import { useDaemon } from "../useDaemon";
 
 export default function Helm() {
-  const { state, error, transport } = useDaemon();
+  const { state, error } = useDaemon();
   const safetyBar = useRef<HTMLDivElement>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const staleS = useStaleSeconds(state);
+  const [refused, setRefused] = useRefusal();
+  const [finger, setFinger] = useState<Side | null>(null);
+  const hold = useSteerHold(state, finger);
   useSafetyBarInset(safetyBar, state !== null);
 
   if (!state) {
-    return <div className="panel">Connecting to Fishing Mate… {error}</div>;
+    return <div className="waiting">Connecting to Fishing Mate… {error}</div>;
   }
 
+  const live = staleS === null;
   return (
-    <div className={`helm-page ${state.estop ? "estop-latched" : ""}`}>
-      <SafetyBar state={state} barRef={safetyBar} onError={setActionError} />
-      <StatusStrip state={state} transport={transport} />
-      {(actionError || error) && <div className="banner danger">{actionError || error}</div>}
-      {state.warnings.map((warning) => (
-        <div
-          key={warning}
-          className={`banner ${state.estop ? "danger" : state.power_pole.interlock_active || !state.armed ? "warn" : ""}`}
-        >
-          {warning}
-        </div>
-      ))}
-      <div className="helm-grid">
-        <section className="panel instruments-panel">
-          <header className="panel-head">
-            <h2>Navigation</h2>
-            <span className="num muted">
-              {state.boat.lat.toFixed(5)}, {state.boat.lon.toFixed(5)}
-            </span>
-          </header>
-          <div className="instrument-row">
-            <CompassRose heading={state.boat.heading_deg} cog={state.boat.cog_deg} />
-            <SogGauge sogMph={state.boat.sog_mph} />
-          </div>
-          <div className="readout-grid">
-            <div>
-              <span className="label">COG</span>
-              <strong className="num">{state.boat.cog_deg.toFixed(0).padStart(3, "0")}°</strong>
-            </div>
-            <div>
-              <span className="label">DEPTH</span>
-              <strong className="num">{state.boat.depth_m.toFixed(1)} m</strong>
-            </div>
-            <div>
-              <span className="label">WIND</span>
-              <strong className="num">{state.environment.wind_speed_mps.toFixed(1)} m/s</strong>
-            </div>
-            <div>
-              <span className="label">CURRENT</span>
-              <strong className="num">{state.environment.current_speed_mps.toFixed(2)} m/s</strong>
-            </div>
-          </div>
-        </section>
-        <section className="panel ipilot-panel">
-          <header className="panel-head">
-            <h2>Trolling Motor (i-Pilot)</h2>
-          </header>
-          <IPilotCluster motor={state.motor} />
-          <HelmControls state={state} onError={setActionError} />
-        </section>
-        <section className="panel pole-panel">
-          <header className="panel-head">
-            <h2>Power-Pole</h2>
-            <span className={`num ${state.power_pole.interlock_active ? "warn-text" : "muted"}`}>
-              {state.power_pole.state.toUpperCase()} · {state.power_pole.angle_deg.toFixed(0)}°
-            </span>
-          </header>
-          <PowerPoleControls state={state} onError={setActionError} />
-        </section>
+    <div className={`helm ${live ? "" : "not-live"}`}>
+      {/* One fixed cell: extra alerts take their room from the instrument, never from a control. */}
+      <div className="watch">
+        <Annunciator state={state} staleS={staleS} refused={refused ?? error} hold={hold} onError={setRefused} />
+        <BoatInstrument state={state} live={live} motorLive={state.connected} />
       </div>
+      <section className="board pole-board" aria-label="Power-Pole">
+        <header className="board-head">
+          <h2>Power-Pole</h2>
+        </header>
+        <PowerPoleControls state={state} onError={setRefused} />
+      </section>
+      <HelmControls state={state} onError={setRefused} onHeld={setFinger} title="Trolling Motor (i-Pilot)" />
+      <SafetyBar state={state} barRef={safetyBar} onError={setRefused} />
     </div>
   );
 }

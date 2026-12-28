@@ -1,40 +1,46 @@
-import { visualPoleState } from "./format";
+import { powerPolePose } from "../scene/boat/kinematics";
+import type { PowerPoleState } from "../types";
+import { DeployPoleIcon, StowPoleIcon } from "./icons";
 
-interface PowerPoleGraphicProps {
-  angleDeg: number;
-  state: string;
-}
+/** Centimetres, water surface at y = 0, transom at x = 0, aft to the right. */
+const PIVOT_Y = -32;
+const ARM_GAP = 16;
+const BOTTOM_Y = 84;
+/** Water and bottom run on to the edge of the board, however wide it is. */
+const FAR = 1400;
 
-export default function PowerPoleGraphic({ angleDeg, state }: PowerPoleGraphicProps) {
-  const visual = visualPoleState(state);
-  const clamped = Math.max(0, Math.min(90, angleDeg));
-  // 0° = stowed (up), 90° = deployed (down). Sweep from -90° to +90° in screen space.
-  const deg = -90 + clamped * 2;
-  const rad = (deg * Math.PI) / 180;
-  const px = 78;
-  const py = 62;
-  const len = 46;
-  const ex = px + Math.cos(rad) * len;
-  const ey = py + Math.sin(rad) * len;
-  const tone = visual === "stowed" ? "#3ec8d8" : "#d4a017";
+const PHASE_NOTE: Record<PowerPoleState, string> = {
+  stowed: "Up and clear",
+  deploying: "Going down",
+  deployed: "In the bottom",
+  stowing: "Coming up",
+};
+
+export default function PowerPoleGraphic({ angleDeg, state }: { angleDeg: number; state: PowerPoleState }) {
+  const angle = Math.max(0, Math.min(90, angleDeg));
+  const pose = powerPolePose(angle);
+  const tipX = pose.carrier.z * 100;
+  const tipY = PIVOT_Y - pose.carrier.y * 100;
+  const moving = state === "deploying" || state === "stowing";
 
   return (
-    <div className={`pole-graphic pole-${visual}`}>
-      <svg viewBox="0 0 156 124" width="156" height="124" role="img" aria-label={`Power-Pole ${visual} ${clamped.toFixed(0)} degrees`}>
-        <rect x="10" y="96" width="136" height="18" fill="#151b21" stroke="#2a313a" />
-        <text x="78" y="108" textAnchor="middle" fill="#7d8b99" fontSize="7" fontFamily="Inter, sans-serif">
-          WATERLINE
-        </text>
-        <rect x="70" y="54" width="16" height="10" fill="#1c232b" stroke="#2a313a" />
-        <circle cx={px} cy={py} r="4" fill={tone} />
-        <line x1={px} y1={py} x2={ex} y2={ey} stroke={tone} strokeWidth="5" strokeLinecap="square" />
-        <rect x={ex - 3} y={ey - 2} width="6" height="14" fill={tone} />
+    <div className={`pole-graphic pole-${state}`}>
+      <svg viewBox="-92 -290 186 405" preserveAspectRatio="xMinYMax meet" role="img" aria-label={`Power-Pole ${state}, ${angle.toFixed(0)} degrees`}>
+        <rect className="pole-water" x="-120" y="0" width={FAR} height={BOTTOM_Y} />
+        <rect className="pole-bottom" x="-120" y={BOTTOM_Y} width={FAR} height="80" />
+        <path className="pole-surface" d={`M-120 0H${FAR}M-120 ${BOTTOM_Y}H${FAR}`} />
+        <path className="pole-hull" d="M-120-60-10-52-4 14-120 24z" />
+        <path className="pole-spikeline" d={`M${(tipX + 7).toFixed(1)} ${(PIVOT_Y - pose.spikeTopY * 100).toFixed(1)}V${(PIVOT_Y - pose.spikeBottomY * 100).toFixed(1)}`} />
+        <path className="pole-arms" d={`M0 ${PIVOT_Y}L${tipX.toFixed(1)} ${tipY.toFixed(1)}M0 ${PIVOT_Y - ARM_GAP}L${tipX.toFixed(1)} ${(tipY - ARM_GAP).toFixed(1)}`} />
+        <path className="pole-bracket" d={`M-9 ${PIVOT_Y + 9}H6V${PIVOT_Y - ARM_GAP - 9}H-9z`} />
       </svg>
-      <div className="pole-meta">
-        <span className="label">POWER-POLE</span>
-        <strong className="num">{visual.toUpperCase()}</strong>
-        <span className="num">{clamped.toFixed(0)}°</span>
-      </div>
+      <p className="pole-read">
+        <strong className="pole-state">{state.toUpperCase()}</strong>
+        <span className="pole-angle">
+          {angle.toFixed(0)}°{moving && <i className="pole-travel">{state === "stowing" ? <StowPoleIcon /> : <DeployPoleIcon />}</i>}
+        </span>
+        <span className="pole-note">{PHASE_NOTE[state]}</span>
+      </p>
     </div>
   );
 }

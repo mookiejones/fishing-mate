@@ -1,124 +1,91 @@
-import { useState } from "react";
-import type { BatteryState, DaemonState } from "../types";
+import { useState, type ReactNode } from "react";
+import { batteryFlagged, batteryFlagText, batteryFlow, batteryTone } from "../status/battery";
+import type { DaemonState } from "../types";
 import { BatteryIcon } from "./icons";
 
-function tone(battery: BatteryState | undefined, litimeState?: string): string {
-  if (!battery) return litimeState === "password-protected" ? "fault" : "warn";
-  if (battery.fault || battery.password_required || (battery.protection && battery.protection.length > 0)) {
-    return "fault";
-  }
-  if (battery.stale || battery.alarm || battery.percent < 20 || litimeState === "stale") return "warn";
-  if (battery.percent < 10) return "fault";
-  return "live";
-}
-
-function direction(battery: BatteryState): string {
-  if (battery.charging || (battery.current ?? 0) > 0.05) return "CHARGE";
-  if (battery.discharging || (battery.current ?? 0) < -0.05) return "DISCHARGE";
-  return "IDLE";
+function Row({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={wide ? "battery-wide" : undefined}>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
 }
 
 export default function BatteryReadout({ state }: { state: DaemonState }) {
   const [open, setOpen] = useState(false);
   const battery = state.battery;
   const discovery = battery?.discovery_state || state.litime?.state || "searching";
-  const klass = tone(battery, discovery);
-  const chip = battery
-    ? `BATT ${battery.percent.toFixed(0)}%  ${battery.voltage.toFixed(1)}V`
-    : `BATT ${discovery.replace("-", " ").toUpperCase()}`;
+  const tone = batteryTone(battery, discovery);
+  const link = discovery.replace("-", " ").toUpperCase();
+  const old = battery?.stale || discovery === "stale";
+  const show = (value: number | null | undefined, digits: number, unit: string) =>
+    value == null ? "—" : `${value.toFixed(digits)} ${unit}`;
 
   return (
     <div className="battery-readout">
       <button
         type="button"
-        className={`status-item battery-chip ${klass}`}
+        className={`battery-chip tone-${tone}`}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <BatteryIcon />
-        <span>{chip}</span>
+        <BatteryIcon percent={battery?.percent} />
+        {battery ? (
+          <>
+            <strong>{battery.percent.toFixed(0)}%</strong>
+            <span>
+              {old ? "BATT OLD" : "BATT"}
+              <br />
+              {battery.voltage.toFixed(1)} V
+            </span>
+          </>
+        ) : (
+          <span>
+            BATT
+            <br />
+            {discovery === "password-protected" ? "LOCKED" : link}
+          </span>
+        )}
       </button>
       {open && (
-        <section className={`panel battery-panel ${klass}`} aria-label="Bow battery details">
-          <header className="panel-head">
+        <section className={`battery-panel board tone-${tone}`} aria-label="Bow battery details">
+          <header className="board-head">
             <h2>Bow LiTime 36V</h2>
-            <button type="button" className="battery-close" onClick={() => setOpen(false)}>
-              CLOSE
+            <button type="button" className="btn battery-close" onClick={() => setOpen(false)}>
+              <span className="btn-label">Close</span>
             </button>
           </header>
-          <div className="readout-grid battery-grid">
-            <div>
-              <span className="label">SOC</span>
-              <strong className="num">{battery ? `${battery.percent.toFixed(0)}%` : "—"}</strong>
-            </div>
-            <div>
-              <span className="label">VOLTAGE</span>
-              <strong className="num">{battery ? `${battery.voltage.toFixed(2)} V` : "—"}</strong>
-            </div>
-            <div>
-              <span className="label">CURRENT</span>
-              <strong className="num">
-                {battery?.current != null ? `${battery.current.toFixed(1)} A` : "—"}
-              </strong>
-            </div>
-            <div>
-              <span className="label">FLOW</span>
-              <strong className="num">{battery ? direction(battery) : "—"}</strong>
-            </div>
-            <div>
-              <span className="label">POWER</span>
-              <strong className="num">
-                {battery?.power_w != null ? `${battery.power_w.toFixed(0)} W` : "—"}
-              </strong>
-            </div>
-            <div>
-              <span className="label">REMAIN</span>
-              <strong className="num">
-                {battery?.remaining_ah != null ? `${battery.remaining_ah.toFixed(1)} Ah` : "—"}
-              </strong>
-            </div>
-            <div>
-              <span className="label">FULL</span>
-              <strong className="num">
-                {battery?.full_ah != null ? `${battery.full_ah.toFixed(1)} Ah` : "—"}
-              </strong>
-            </div>
-            <div>
-              <span className="label">CELLS</span>
-              <strong className="num">
-                {battery?.cell_min_v != null && battery?.cell_max_v != null
-                  ? `${battery.cell_min_v.toFixed(3)}–${battery.cell_max_v.toFixed(3)} V`
-                  : "—"}
-              </strong>
-            </div>
-            <div>
-              <span className="label">TEMP</span>
-              <strong className="num">
-                {battery?.temperature_c != null ? `${battery.temperature_c.toFixed(0)} °C` : "—"}
-              </strong>
-            </div>
-            <div>
-              <span className="label">CYCLES</span>
-              <strong className="num">{battery?.cycles != null ? String(battery.cycles) : "—"}</strong>
-            </div>
-            <div>
-              <span className="label">LINK</span>
-              <strong className="num">{discovery.replace("-", " ").toUpperCase()}</strong>
-            </div>
-            <div>
-              <span className="label">AGE</span>
-              <strong className="num">
-                {battery?.age_s != null ? `${battery.age_s.toFixed(0)} s` : "—"}
-              </strong>
-            </div>
-          </div>
-          {(battery?.protection?.length || battery?.alarm || battery?.fault || battery?.password_required) && (
-            <p className={`banner ${klass === "fault" ? "danger" : "warn"}`}>
-              {battery?.password_required
+          {battery && (batteryFlagged(battery) || battery.password_required) && (
+            <p className={`banner ${tone === "alarm" ? "banner-alarm" : "banner-caution"}`}>
+              {battery.password_required
                 ? "Password-protected BMS — reader will not write a password."
-                : `Flags: ${(battery?.protection || []).join(", ") || (battery?.fault ? "fault" : "alarm")}`}
+                : batteryFlagText(battery)}
             </p>
           )}
+          <dl className={`battery-grid ${old ? "not-live" : ""}`}>
+            <div className="battery-soc">
+              <dt>SOC</dt>
+              <dd>{battery ? `${battery.percent.toFixed(0)}%` : "—"}</dd>
+            </div>
+            <Row label="VOLTAGE">{show(battery?.voltage, 2, "V")}</Row>
+            <Row label="CURRENT">{show(battery?.current, 1, "A")}</Row>
+            <Row label="FLOW">{battery ? batteryFlow(battery) : "—"}</Row>
+            <Row label="POWER">{show(battery?.power_w, 0, "W")}</Row>
+            <Row label="REMAIN">{show(battery?.remaining_ah, 1, "Ah")}</Row>
+            <Row label="FULL">{show(battery?.full_ah, 1, "Ah")}</Row>
+            <Row label="CELLS" wide>
+              {battery?.cell_min_v != null && battery?.cell_max_v != null
+                ? `${battery.cell_min_v.toFixed(3)}–${battery.cell_max_v.toFixed(3)} V`
+                : "—"}
+            </Row>
+            <Row label="TEMP">{show(battery?.temperature_c, 0, "°C")}</Row>
+            <Row label="CYCLES">{battery?.cycles != null ? String(battery.cycles) : "—"}</Row>
+            <Row label="AGE">{show(battery?.age_s, 0, "s")}</Row>
+            <Row label="LINK" wide>
+              {link}
+            </Row>
+          </dl>
         </section>
       )}
     </div>
