@@ -1,20 +1,11 @@
-export function fmtDeg(value: number, digits = 0): string {
-  const wrapped = ((value % 360) + 360) % 360;
-  return `${wrapped.toFixed(digits).padStart(digits > 0 ? 5 : 3, "0")}°`;
+/** Three-digit bearing. Rounds before wrapping, so 359.6 reads 000 and never 360. */
+export function fmtDeg(value: number): string {
+  const wrapped = ((Math.round(value) % 360) + 360) % 360;
+  return `${String(wrapped).padStart(3, "0")}°`;
 }
 
-export function fmtNum(value: number, digits = 1): string {
-  return value.toFixed(digits);
-}
-
-export function poleTone(state: string, interlock: boolean): "ok" | "warn" | "fault" {
-  if (interlock || state === "deployed") return "warn";
-  if (state === "deploying" || state === "stowing" || state === "transitioning") return "warn";
-  return "ok";
-}
-
-export function visualPoleState(state: string): "stowed" | "transitioning" | "deployed" {
-  if (state === "stowed") return "stowed";
-  if (state === "deployed") return "deployed";
-  return "transitioning";
+/** Same angle, but never more than half a turn from the last one, so a rotation never spins the long way round. */
+export function nearestTurn(previous: number, next: number): number {
+  const delta = ((((next - previous) % 360) + 540) % 360) - 180;
+  return previous + delta;
 }

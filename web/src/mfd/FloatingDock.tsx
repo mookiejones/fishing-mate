@@ -15,10 +15,17 @@ interface DockPos {
   y: number;
 }
 
+interface PlacedDock extends DockPos {
+  maxHeight?: number;
+}
+
 const OPEN_KEY = (id: DockId) => `fishing-mate.sim.${id}.open`;
 const POS_KEY = (id: DockId) => `fishing-mate.sim.${id}.pos`;
 const DRAG_THRESHOLD_PX = 6;
 const DOUBLE_TAP_MS = 320;
+const MARGIN_PX = 8;
+/** Room for one more alert row, so it does not land on a dock parked under the annunciator. */
+const ALERT_ROW_PX = 56;
 
 export function readDockOpen(id: DockId, fallback = true): boolean {
   try {
@@ -53,39 +60,37 @@ function readDockPos(id: DockId): DockPos | null {
 function writeDockPos(id: DockId, pos: DockPos | null) {
   try {
     if (!pos) localStorage.removeItem(POS_KEY(id));
-    else localStorage.setItem(POS_KEY(id), JSON.stringify(pos));
+    else localStorage.setItem(POS_KEY(id), JSON.stringify({ x: pos.x, y: pos.y }));
   } catch {
     /* private mode / quota */
   }
 }
 
-function clampDockPos(panel: HTMLElement, x: number, y: number): DockPos {
+/**
+ * Keeps a moved dock inside the 3D viewport. Alerts, Arm, and E-Stop stack above
+ * docks, so a dock in their column also stays between them, or its header would
+ * end up underneath and it could not be dragged back.
+ */
+function clampDockPos(panel: HTMLElement, x: number, y: number): PlacedDock {
   const stage = panel.offsetParent as HTMLElement | null;
   if (!stage) return { x, y };
   const stageRect = stage.getBoundingClientRect();
   const panelRect = panel.getBoundingClientRect();
-  const margin = 8;
-  const minX = margin;
-  const minY = margin;
-  let maxX = stageRect.width - panelRect.width - margin;
-  let maxY = stageRect.height - panelRect.height - margin;
+  const maxX = stageRect.width - panelRect.width - MARGIN_PX;
+  const left = Math.min(Math.max(x, MARGIN_PX), Math.max(MARGIN_PX, maxX));
 
-  const tools = stage.querySelector(".hud-tools");
-  if (tools instanceof HTMLElement) {
-    const toolsRect = tools.getBoundingClientRect();
-    maxY = Math.min(maxY, toolsRect.top - stageRect.top - panelRect.height - margin);
-  }
+  const sharesColumn = (rect: DOMRect) =>
+    rect.left - stageRect.left < left + panelRect.width && rect.right - stageRect.left > left;
+  let ceiling = MARGIN_PX;
+  let floor = stageRect.height - MARGIN_PX;
+  const alerts = stage.querySelector(".annunciator-main")?.getBoundingClientRect();
+  if (alerts && sharesColumn(alerts)) ceiling = alerts.bottom - stageRect.top + ALERT_ROW_PX + MARGIN_PX;
+  const safety = stage.querySelector(".helm-safety-bar")?.getBoundingClientRect();
+  if (safety && sharesColumn(safety)) floor = Math.min(floor, safety.top - stageRect.top - MARGIN_PX);
 
-  const safety = stage.querySelector(".sim-safety .helm-safety-bar");
-  if (safety instanceof HTMLElement && window.getComputedStyle(safety).position === "fixed") {
-    const safetyRect = safety.getBoundingClientRect();
-    maxY = Math.min(maxY, safetyRect.top - stageRect.top - panelRect.height - margin);
-  }
-
-  return {
-    x: Math.min(Math.max(x, minX), Math.max(minX, maxX)),
-    y: Math.min(Math.max(y, minY), Math.max(minY, maxY)),
-  };
+  const maxHeight = Math.max(0, floor - ceiling);
+  const lowest = floor - Math.min(panelRect.height, maxHeight);
+  return { x: left, y: Math.min(Math.max(y, ceiling), Math.max(ceiling, lowest)), maxHeight };
 }
 
 export default function FloatingDock({
@@ -93,7 +98,6 @@ export default function FloatingDock({
   className,
   ariaLabel,
   title,
-  headerExtra,
   onHide,
   children,
 }: {
@@ -101,7 +105,6 @@ export default function FloatingDock({
   className: string;
   ariaLabel: string;
   title: string;
-  headerExtra?: ReactNode;
   onHide: () => void;
   children: ReactNode;
 }) {
@@ -115,7 +118,7 @@ export default function FloatingDock({
     moved: boolean;
   } | null>(null);
   const lastTapRef = useRef(0);
-  const [pos, setPos] = useState<DockPos | null>(() => readDockPos(id));
+  const [pos, setPos] = useState<PlacedDock | null>(() => readDockPos(id));
   const [movedWidth, setMovedWidth] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -232,13 +235,14 @@ export default function FloatingDock({
         right: "auto" as const,
         bottom: "auto" as const,
         width: movedWidth ?? undefined,
+        maxHeight: pos.maxHeight,
       }
     : undefined;
 
   return (
     <aside
       ref={panelRef}
-      className={`${className} floating-dock ${pos ? "dock-moved" : ""} ${dragging ? "dragging" : ""}`}
+      className={`${className} board floating-dock ${pos ? "dock-moved" : ""} ${dragging ? "dragging" : ""}`}
       aria-label={ariaLabel}
       style={movedStyle}
     >
@@ -258,7 +262,6 @@ export default function FloatingDock({
           <GripIcon />
         </span>
         <h2>{title}</h2>
-        {headerExtra}
         <button
           type="button"
           className="dock-icon-btn"
@@ -278,7 +281,7 @@ export default function FloatingDock({
           <HideIcon />
         </button>
       </div>
-      {children}
+      <div className="dock-body">{children}</div>
     </aside>
   );
 }

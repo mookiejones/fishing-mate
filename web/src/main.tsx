@@ -1,13 +1,15 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, HashRouter } from "react-router-dom";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/500.css";
+import "@fontsource/overpass/latin-600.css";
+import "@fontsource/overpass/latin-800.css";
+import "@fontsource/overpass/latin-900.css";
 import App from "./App";
+import { applyTheme, readThemeMode, resolveTheme } from "./theme/theme";
+import "./theme/tokens.css";
 import "./styles.css";
+
+applyTheme(resolveTheme(readThemeMode(), new Date()));
 
 const standalone = String(import.meta.env.VITE_STANDALONE_SIM || "").toLowerCase() === "true";
 const Router = standalone ? HashRouter : BrowserRouter;

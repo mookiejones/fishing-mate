@@ -20,6 +20,21 @@
       "console": "integratedTerminal"
     },
     {
+      "name": "Web: theme and Helm display tests (node --test)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--test",
+        "tests/theme-tokens.test.ts",
+        "tests/annunciator.test.ts",
+        "tests/instrument.test.ts",
+        "tests/touch-ergonomics.test.ts"
+      ],
+      "console": "integratedTerminal"
+    },
+    {
       "name": "Web: npm test",
       "type": "node",
       "request": "launch",

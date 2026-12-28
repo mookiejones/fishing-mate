@@ -2,7 +2,9 @@ import { useLayoutEffect, type RefObject } from "react";
 
 type BarRef = RefObject<HTMLDivElement | null>;
 import { api } from "../api";
+import { ESTOP_NOT_SENT } from "../status/annunciate";
 import type { DaemonState } from "../types";
+import Plate from "./Plate";
 
 export function useSafetyBarInset(bar: BarRef, mounted: boolean) {
   useLayoutEffect(() => {
@@ -25,6 +27,16 @@ export function useSafetyBarInset(bar: BarRef, mounted: boolean) {
   }, [bar, mounted]);
 }
 
+function controlState(state: DaemonState): string {
+  if (state.estop) return "STOPPED";
+  if (!state.connected) return "NO LINK";
+  return state.armed ? "ARMED" : "PASSIVE";
+}
+
+/**
+ * Arm and E-Stop, in the same place on Helm and 3D Sim. Clear E-Stop is in the
+ * annunciator, so a second tap on E-Stop can never land on Clear or Arm.
+ */
 export default function SafetyBar({
   state,
   barRef,
@@ -46,20 +58,19 @@ export default function SafetyBar({
     <div className="helm-safety-bar" ref={barRef as RefObject<HTMLDivElement>}>
       <button
         type="button"
-        className="btn arm"
+        className={`btn arm-btn ${state.armed ? "armed" : ""}`}
         disabled={state.estop || !state.connected}
         onClick={() => run(() => (state.armed ? api.disarm() : api.arm()))}
       >
-        {state.armed ? "DISARM" : "ARM CONTROL"}
+        <span className="arm-state" aria-hidden="true">
+          {controlState(state)}
+        </span>
+        <span className="btn-label">{state.armed ? "DISARM" : "ARM CONTROL"}</span>
       </button>
-      <button type="button" className="btn estop" onClick={() => run(() => api.estop())}>
-        E-STOP
+      <button type="button" className="btn shaped estop-btn" onClick={() => void api.estop().catch(() => onError(ESTOP_NOT_SENT))}>
+        <Plate shape="octagon" />
+        <span className="btn-label">E-STOP</span>
       </button>
-      {state.estop && (
-        <button type="button" className="btn warn" onClick={() => run(() => api.clearEstop())}>
-          CLEAR E-STOP
-        </button>
-      )}
     </div>
   );
 }

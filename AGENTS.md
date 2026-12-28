@@ -61,10 +61,10 @@ Anything debuggable in this repository (services, daemons, scripts, web apps, te
 
 ## iPad / marine-touch UI
 
-Helm is used on an iPad on a moving flats boat. Keep the Simrad/Garmin marine-MFD look, and keep these 2D control rules:
+Helm is used on an iPad on a moving flats boat. Follow the design language in [`docs/ui-design.md`](docs/ui-design.md), take colors, type sizes, and touch sizes from `web/src/theme/tokens.css`, and keep these 2D control rules:
 
 - **Primary** Helm and Drive controls (`STEER LEFT` / `STEER RIGHT`, `SPEED −` / `SPEED +`, `PROP`, `SPOT-LOCK`, `HDG LOCK`, `HIGH SPEED`, `STOW POLE`, `DEPLOY POLE`, `ARM CONTROL`, `E-STOP`, `CLEAR E-STOP`) stay at least **56 px** tall, with bold uppercase labels, pressed/held feedback, and **10–12 px** gaps.
-- **Control icons:** i-Pilot and Power-Pole buttons use offline inline SVG symbols (`currentColor`, uniform stroke) that match the Minn Kota remote / Power-Pole keypad. Keep those icons with the labels; do not load an icon CDN.
+- **Control icons:** i-Pilot and Power-Pole buttons use original offline inline SVG symbols (`currentColor`). Do not copy symbols from a manufacturer's remote or keypad. Keep the icons with the labels; do not load an icon CDN.
 - **Steer pads** stay extra-wide press-and-hold targets, at least **60 px** tall, with a clear highlight while held.
 - **Secondary** controls (nav, camera presets, layer toggles, `REMOTE OVERRIDE`, `LINK LOSS`, Config inputs/selects/buttons) stay at least **48 px** tall.
 - Sliders keep a **≥ 44 px** hit area and a **≥ 28–32 px** thumb.
@@ -73,7 +73,7 @@ Helm is used on an iPad on a moving flats boat. Keep the Simrad/Garmin marine-MF
 - Keep **Power-Pole** controls in their own panel/dock, separate from **Trolling Motor (i-Pilot)** controls, on Helm and 3D Sim.
 - **3D Sim floating docks:** The Drive and Power-Pole panels stay hidable from a ≥ 44×44 px header button (synced with the `DRIVE` / `POLE` toggles) and draggable only by the header grip. Clamp them inside the 3D viewport and persist visibility/position in `localStorage`.
 
-Do not shrink these targets to recover density. Details live in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Do not shrink these targets to recover density. Details live in [`docs/ui-design.md`](docs/ui-design.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Decision log
 
@@ -84,6 +84,7 @@ Design decisions, hardware choices, and requirements established in voice calls 
 - `docs/DECISIONS.md` — dated decision log (voice/chat decisions, hardware choices, requirements)
 - `docs/protocol.md` — protocol reference
 - `docs/architecture.md` — system architecture
+- `docs/ui-design.md` — 2D UI design language, themes, states, and touch sizes
 - `docs/3d-environment-thousand-islands.md` — optional future Thousand Islands / Banana River 3D roadmap
 - `scripts/ipilot_status_test.py` — read-only SPP status test
 - `scripts/deploy-jetson.sh` / `update-boat.sh` / `rollback-boat.sh` — Jetson boat-profile deploy, manual home/dock update, and rollback (`--help`, `--dry-run`)
