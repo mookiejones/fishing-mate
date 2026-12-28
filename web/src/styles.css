@@ -17,7 +17,7 @@ button, input, select { font: inherit; color: inherit; }
 p, dl, dd, ul, h2, h3 { margin: 0; }
 ul { padding: 0; list-style: none; }
 i { font-style: normal; }
-small { font-size: 0.72em; }
+small { font-size: max(0.72em, var(--t-min)); }
 b, strong { font-weight: 800; }
 a { color: var(--ink); text-underline-offset: 0.2em; text-decoration-thickness: 2px; }
 :focus-visible { outline: 4px solid var(--course); outline-offset: 3px; }
@@ -114,7 +114,7 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 .chip.tone-alarm .chip-tag { border-color: currentColor; color: inherit; }
 .chip.hollow .chip-name { color: var(--off-ink); }
 
-@container (min-width: 740px) {
+@container (min-width: 780px) {
   .chip { grid-template: "icon name" auto "icon value" auto / auto minmax(0, 1fr); flex-basis: calc(var(--w) + 40px); padding-inline: 8px 5px; text-align: left; }
   .chip-icon { display: block; }
 }
@@ -425,8 +425,13 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 @container (max-height: 49px) {
   .rose, .read-hero { display: none; }
 }
+/* A small card gets bigger numbers, so they stay at 14px in a Safari window. */
+@container (max-height: 308px) {
+  .rose-degree { font-size: 22px; }
+}
 @container (max-width: 430px) {
   .rose { --disc: min(100cqh, 100cqw - 132px); }
+  .rose-degree { font-size: 22px; }
 }
 @container (max-width: 406px) {
   .rose { --disc: min(100cqh - 104px, 100cqw - 76px); bottom: 84px; }
@@ -859,16 +864,20 @@ input[type="range"]::-moz-range-thumb {
   .helm .speed-btn { padding: 0 0 var(--lift); font-size: var(--t-min); }
   .dock-handle h2 { font-size: var(--t-cap); }
 }
-/* One row has no width to spare: the figure says what the battery picture says. */
-@media (min-width: 1000px) and (max-width: 1099px) {
-  .docked .switch { font-size: var(--t-cap); }
+/* On a smaller iPad one row has no width to spare. */
+@media (min-width: 1000px) and (max-width: 1169px) {
   .masthead { gap: 6px 8px; }
-  .tab { padding-inline: 7px; }
+  .tab { padding-inline: 8px; }
   .chips { gap: 3px; }
-  .chip { padding-inline: 1px; }
-  .chip-value { font-size: 16px; }
   .chip-gps, .chip-spot { margin-left: 2px; }
   .battery-chip { padding-inline: 7px 6px; gap: 5px; }
+}
+/* On the smallest, the figure says what the battery picture says. */
+@media (min-width: 1000px) and (max-width: 1099px) {
+  .docked .switch { font-size: var(--t-cap); }
+  .tab { padding-inline: 7px; }
+  .chip { padding-inline: 1px; }
+  .chip-value { font-size: 16px; }
   .battery-chip > svg { display: none; }
 }
 /* Upright, the chips get a row of their own. */
@@ -897,7 +906,8 @@ input[type="range"]::-moz-range-thumb {
   .chip-control .chip-value, .chip-link .chip-value { font-size: var(--t-text); }
   .chip-gps { grid-column: 1 / span 2; }
   .battery-readout { grid-area: chips; align-self: start; justify-self: end; width: calc((100% - 10px) / 3); }
-  .battery-chip { width: 100%; justify-content: center; gap: 6px; padding-inline: 4px; }
+  .battery-chip { width: 100%; justify-content: center; gap: 5px; padding-inline: 4px; }
+  .battery-chip strong { font-size: var(--t-name); }
   .battery-chip > svg, .chip-chevron { display: none; }
   .field, .camera-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   /* Between the mode sign and the steer pads. */
