@@ -57,7 +57,7 @@ const DAY_PAIRS: [string, string, number, number][] = [
   ["plate-ink", "plate", 15, 5],
   ["on-ink", "on", 4.5, 3],
   ["stop-ink", "stop", 4.5, 3],
-  ["caution-ink", "caution", 6, 2.3],
+  ["caution-ink", "caution", 8, 2.6],
   ["course", "water", 4.5, 2.8],
   // Disabled controls: hollow, but still readable. Passive is how the boat boots.
   ["off-ink", "paper", 4.5, 3.5],
@@ -73,10 +73,11 @@ test("day pairs stay readable, including through sun glare", () => {
   }
 });
 
-test("an engaged control and a stop never look alike or like an idle plate in glare", () => {
+test("engaged, caution, and stop stay apart from an idle plate, and caution from stop, in glare", () => {
   for (const name of ["on", "stop", "caution"]) {
     assert.ok(inGlare(day[name], day.plate) >= 1.35, `${name} is too close to an idle plate`);
   }
+  assert.ok(inGlare(day.caution, day.stop) >= 1.7, "a caution is too close to an alarm");
 });
 
 test("night lights only the red subpixel", () => {

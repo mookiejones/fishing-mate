@@ -597,9 +597,9 @@ input[type="range"]::-moz-range-thumb {
 .dock-body { flex: 1; min-height: 0; overflow: auto; padding: var(--pad); overscroll-behavior: contain; }
 
 .docked { display: grid; grid-template-columns: 1fr 1fr; gap: var(--touch-gap); }
-.docked .steer-pad { flex-direction: column; justify-content: center; gap: 8px; padding: 0; font-size: var(--t-label); }
-.docked .steer-pad .btn-icon { width: 58px; height: 35px; }
-.docked .steer-pad .btn-label { width: auto; padding-top: 0.1em; white-space: nowrap; }
+.docked .steer-pad { flex-direction: column; justify-content: center; gap: 6px; padding: 0; font-size: var(--t-name); }
+.docked .steer-pad .btn-icon { width: 46px; height: 28px; }
+.docked .steer-pad .btn-label { padding-top: 0.1em; line-height: 0.98; }
 .sim-stage .arm-btn { gap: 5px; font-size: var(--t-label); }
 .sim-stage .arm-btn:disabled { background: var(--paper); }
 .sim-stage .arm-btn .btn-label { width: auto; white-space: nowrap; }
@@ -645,9 +645,6 @@ input[type="range"]::-moz-range-thumb {
   .pole-dock { grid-area: pole; align-self: start; }
   .drive-dock { grid-area: drive; align-self: start; }
   .inspector-dock { grid-area: mid; align-self: end; height: min(100%, 300px); }
-  .docked .steer-pad { gap: 6px; font-size: var(--t-name); }
-  .docked .steer-pad .btn-icon { width: 46px; height: 28px; }
-  .docked .steer-pad .btn-label { width: min-content; white-space: normal; line-height: 0.98; }
 }
 
 @media (min-width: 700px) and (min-height: 800px) and (max-aspect-ratio: 1/1) {
@@ -715,7 +712,6 @@ input[type="range"]::-moz-range-thumb {
   .masthead nav a { padding-inline: 9px; }
   .battery-chip svg { display: none; }
   .helm .steer-pad .btn-icon { width: 57px; height: 34px; }
-  .docked .steer-pad { font-size: var(--t-name); }
 }
 
 /* ---------- Phones and short windows: one scrolling column, Arm and E-Stop pinned ---------- */
