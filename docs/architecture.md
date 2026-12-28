@@ -25,6 +25,8 @@ This document is the agreed system architecture. Protocol bytes live in [`protoc
         │                                         ├── sim physics (sim profile)
         │                                         └── flight recorder (MAC-scrubbed JSONL)
         │
+        └── LiTime BLE monitor (separate process) ── occasional read-only 0x13 ──► Signal K electrical.batteries.bow.*
+        │
         └── Signal K UI / gauges ◄── Signal K server ◄── daemon deltas
                                       ▲
                                       └── Simrad GO XSE 9 (NMEA 2000 → Signal K)
@@ -111,6 +113,7 @@ The daemon publishes deltas (UDP and optional WebSocket subscribe) for:
 - `propulsion.trolling.*`, Spot-Lock / AutoPilot
 - `fishingMate.powerPole.angle` / `state`
 - `fishingMate.control.armed`
+- `electrical.batteries.bow.*` from the separate read-only LiTime BLE monitor (voltage, current, SOC ratio, capacity in joules, temperature in kelvin, cells, protection notifications)
 
 The inspector WebSocket streams two-way i-Pilot frames and Signal K deltas.
 

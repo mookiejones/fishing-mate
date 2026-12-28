@@ -6,6 +6,17 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
+## 2026-12-28 — Read-only LiTime BLE monitor service
+
+- **Separate process:** The bow-battery reader is `src/fishing_mate/litime/` plus systemd unit `fishing-mate-litime.service`. It is not loaded into the FastAPI i-Pilot daemon, so a BLE connect/read timeout cannot delay steer hold/release, the 1.25 s link watchdog, or reconnect.
+- **bleak for GATT only:** i-Pilot SPP stays stdlib-first. Live LiTime reads use `bleak` because this link is Bluetooth LE GATT (`FFE0`/`FFE1`/`FFE2`), which the stdlib RFCOMM path does not cover. Parser, checksum, reassembly, and allowlist stay stdlib. Tests and `--mock` need no radio and no `bleak`.
+- **Read-only allowlist:** Public builders accept only `0x13`, `0x16`, `0x43`, `0x10`, and `0x41`. Discharge/charge MOSFET, shutdown, heating, OTA, and password writes are rejected. The optional connection password is detected and reported, never written.
+- **Yield hook:** `IPilotController.activity_snapshot()` and daemon `GET /api/ipilot/activity` expose steer-held, motor steering, queued/in-flight *control* traffic, and reconnecting. The poller defers on those flags. Regular 0.5 s status polls do not count as busy. The GET uses a short timeout and never takes the i-Pilot lock.
+- **Cadence:** connect, one `0x13`, disconnect. Default interval 90 s, clamped to 60–120 s. No persistent connection and no 5 s polling.
+- **HCI adapter:** `litime.adapter` defaults to onboard `hci0`. An optional USB dongle is selected by setting `hci1` (or the adapter that enumerates).
+- **Deploy:** `scripts/deploy-jetson.sh`, `update-boat.sh`, and `rollback-boat.sh` install or restart the systemd unit and a host `.venv` with `fishing-mate[daemon,ble]`. Dry-run never writes the unit. Boat secrets stay in gitignored `local-config/`.
+- **Unchanged:** Bow battery still powers only the trolling motor. Daemon still boots passive. Physical remote and kill switch remain the primary stop.
+
 ## 2026-12-27 — Bow LiTime battery is 36V, trolling-motor-only; never feed the Jetson from it
 
 - **Correction (confirmed by Charles):** The bow battery is a **LiTime 36V 50Ah LiFePO4** with a Bluetooth BMS, **not 12V**. Earlier notes that called it 12V 50Ah were wrong and are corrected.
@@ -19,7 +30,7 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 ## 2026-12-27 — LiTime bow battery over BLE (read-only), separate USB Bluetooth adapter recommended (dongle recommendation superseded: now optional, see the entry above)
 
 - **How the battery is read:** The LiTime Android app (`com.litime.ble` 3.3.0) reads the LiTime 36V 50Ah bow battery (corrected from 12V on 2026-12-27; see the entry above) **directly over Bluetooth Low Energy**, not through the cloud. It uses GATT service `FFE0`, notifications on `FFE1`, writes on `FFE2`, no pairing, and status query `00 00 04 01 13 55 AA 17`. Protocol notes: [`litime-battery-ble.md`](litime-battery-ble.md). Not yet tested on Charles's battery.
-- **Recommendation (proposed, not yet built):** Add a **read-only** `bleak` poller on the Jetson that publishes `electrical.batteries.bow.*` to Signal K. It sends only the `0x13` status query (optionally `0x16`/`0x43` reads). It never sends discharge/charge MOSFET (`0x0A`–`0x0D`), shutdown (`0x60`), heating, or OTA commands, because turning discharge off would cut bow power, including the trolling motor.
+- **Recommendation (proposed 2026-12-27; built 2026-12-28, see the entry above):** Add a **read-only** `bleak` poller on the Jetson that publishes `electrical.batteries.bow.*` to Signal K. It sends only the `0x13` status query (optionally `0x16`/`0x43` reads). It never sends discharge/charge MOSFET (`0x0A`–`0x0D`), shutdown (`0x60`), heating, or OTA commands, because turning discharge off would cut bow power, including the trolling motor.
 - **Recommendation (proposed; superseded 2026-12-27, dongle now optional):** Put the battery BLE reader on its **own USB Bluetooth adapter** so BLE scans and connections do not share the radio with the safety-critical Minn Kota i-Pilot Bluetooth Classic SPP link (steer hold/release watchdog, link-loss reconnect, no pipelining). If one radio must be shared, poll slowly and verify i-Pilot latency and watchdog behavior first.
 - **Privacy:** The battery Bluetooth address stays in gitignored `local-config/`. Docs use `AA:BB:CC:DD:EE:FF`. No APK, decompiled app code, or captures in the repo.
 

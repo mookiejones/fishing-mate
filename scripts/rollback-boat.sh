@@ -110,6 +110,7 @@ else
 fi
 
 boat_compose_up "$DRY_RUN"
+boat_restart_litime_unit "$DRY_RUN"
 boat_verify_health "$DRY_RUN"
 
 if [[ "$DRY_RUN" == "1" ]]; then

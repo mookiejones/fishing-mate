@@ -1,0 +1,21 @@
+[Unit]
+Description=Fishing Mate read-only LiTime bow battery BLE monitor
+Documentation=file://@ROOT@/docs/litime-battery-ble.md
+After=bluetooth.service network-online.target
+Wants=bluetooth.service
+
+[Service]
+Type=simple
+User=@USER@
+Group=@USER@
+WorkingDirectory=@ROOT@
+Environment=PYTHONPATH=@ROOT@/src
+Environment=FISHING_MATE_CONFIG_DIR=@ROOT@/local-config
+ExecStart=@PYTHON@ -m fishing_mate.litime serve
+Restart=on-failure
+RestartSec=10
+# Read-only telemetry. This unit never talks to the i-Pilot motor.
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

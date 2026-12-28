@@ -47,3 +47,20 @@ power_pole:
 recorder:
   enabled: false
   directory: flight-logs
+# Read-only LiTime bow battery. Keep the real BLE address only in this
+# gitignored file. Docs use AA:BB:CC:DD:EE:FF. Default adapter is the
+# onboard radio (hci0). Set adapter: hci1 only if an optional USB dongle
+# is installed.
+litime:
+  enabled: true
+  mode: mock
+  name: L-36050BNN100-B02817
+  address: null
+  adapter: hci0
+  poll_interval_s: 90
+  stale_after_misses: 2
+  defer_s: 5
+  activity_url: http://127.0.0.1:8000/api/ipilot/activity
+  nominal_voltage_v: 38.4
+  connect_timeout_s: 8.0
+  response_timeout_s: 2.0

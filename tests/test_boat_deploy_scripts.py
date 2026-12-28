@@ -59,6 +59,10 @@ def boat_repo(tmp_path: Path) -> Path:
     shutil.copy2(REPO_ROOT / ".gitignore", repo / ".gitignore")
     shutil.copy2(REPO_ROOT / "docker-compose.yml", repo / "docker-compose.yml")
     shutil.copy2(REPO_ROOT / "config.example.yaml", repo / "config.example.yaml")
+    unit_src = REPO_ROOT / "systemd" / "fishing-mate-litime.service.in"
+    if unit_src.exists():
+        (repo / "systemd").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(unit_src, repo / "systemd" / "fishing-mate-litime.service.in")
     for src in SCRIPTS:
         dest = repo / src.relative_to(REPO_ROOT)
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -110,6 +114,7 @@ def test_deploy_dry_run_does_not_create_local_config(boat_repo: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert "dry-run" in result.stdout
     assert "docker compose --profile boat up -d --build" in result.stdout
+    assert "fishing-mate-litime.service" in result.stdout
     assert not (boat_repo / "local-config").exists()
 
 
@@ -231,8 +236,10 @@ def test_scripts_and_docs_use_placeholder_mac_only() -> None:
         *SCRIPTS,
         REPO_ROOT / "docs" / "jetson-deployment.md",
         REPO_ROOT / "docs" / "DECISIONS.md",
+        REPO_ROOT / "docs" / "litime-battery-ble.md",
         REPO_ROOT / "README.md",
         REPO_ROOT / "config.example.yaml",
+        REPO_ROOT / "systemd" / "fishing-mate-litime.service.in",
     ]
     for path in paths:
         text = path.read_text(encoding="utf-8")

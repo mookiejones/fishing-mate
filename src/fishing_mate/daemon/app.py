@@ -99,6 +99,11 @@ def create_app(runtime: Runtime | None = None, *, config: LocalConfig | None = N
     def state() -> dict[str, Any]:
         return rt.snapshot()
 
+    @app.get("/api/ipilot/activity")
+    def ipilot_activity() -> dict[str, Any]:
+        """Non-blocking i-Pilot busy flags for the read-only LiTime poller."""
+        return rt.ipilot_activity()
+
     @app.get("/api/inspector")
     def inspector() -> dict[str, Any]:
         return {"events": rt.bus.recent()}

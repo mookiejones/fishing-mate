@@ -416,7 +416,36 @@ class Runtime:
             },
             "recorder": self.recorder.status(),
             "steer_hold": self._steer_dir,
+            "ipilot_activity": self.ipilot_activity(),
         }
+
+    def ipilot_activity(self) -> dict[str, Any]:
+        """Snapshot for the LiTime poller. Read-only; never waits on motor I/O."""
+        controller = self.controller
+        activity: dict[str, Any]
+        if controller is None:
+            activity = {
+                "connected": False,
+                "steer_held": False,
+                "steering": 0,
+                "control_busy": False,
+                "reconnecting": False,
+                "defer_battery_read": False,
+                "reason": "no-controller",
+            }
+        else:
+            activity = dict(controller.activity_snapshot())
+        if self._steer_dir is not None:
+            activity["steer_held"] = True
+            activity["steer_hold"] = self._steer_dir
+            activity["control_busy"] = True
+            activity["defer_battery_read"] = True
+            reason = str(activity.get("reason") or "idle")
+            if "steer-held" not in reason:
+                activity["reason"] = "steer-held" if reason == "idle" else f"{reason},steer-held"
+        else:
+            activity["steer_hold"] = None
+        return activity
 
     def command_log(self) -> list[int]:
         if self.motor_sim is None:

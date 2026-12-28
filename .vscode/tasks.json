@@ -200,6 +200,64 @@
       "problemMatcher": []
     },
     {
+      "label": "litime: mock scan",
+      "type": "shell",
+      "command": "python3 -m fishing_mate.litime scan --mock",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/src",
+          "FISHING_MATE_CONFIG_DIR": "${workspaceFolder}/local-config"
+        }
+      },
+      "dependsOn": ["python: install editable"],
+      "problemMatcher": []
+    },
+    {
+      "label": "litime: mock read",
+      "type": "shell",
+      "command": "python3 -m fishing_mate.litime read --mock",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/src",
+          "FISHING_MATE_CONFIG_DIR": "${workspaceFolder}/local-config"
+        }
+      },
+      "dependsOn": ["python: install editable"],
+      "problemMatcher": []
+    },
+    {
+      "label": "litime: mock serve",
+      "type": "shell",
+      "command": "python3 -m fishing_mate.litime serve --mock --no-signalk",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/src",
+          "FISHING_MATE_CONFIG_DIR": "${workspaceFolder}/local-config"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": { "regexp": "." },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".",
+          "endsPattern": "LiTime monitor starting"
+        }
+      },
+      "dependsOn": ["python: install editable"]
+    },
+    {
+      "label": "pytest: LiTime battery",
+      "type": "shell",
+      "command": "python3 -m pytest -q tests/test_litime_protocol.py tests/test_litime_poller.py tests/test_litime_cli.py",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
       "label": "pytest: boat deploy scripts",
       "type": "shell",
       "command": "python3 -m pytest -q tests/test_boat_deploy_scripts.py",
