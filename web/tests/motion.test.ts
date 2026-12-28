@@ -160,3 +160,10 @@ test("Reduce Motion turns all of it off", () => {
   assert.deepEqual(all?.body, STOPPED);
   assert.match(read("mfd/motion.ts"), /prefers-reduced-motion: reduce/, "a closing panel leaves a copy to fade");
 });
+
+test("rules for the lettering beside a reading cannot catch its digits", () => {
+  // Figure draws every digit in a span, so a loose `span` selector could fill in a hollow, stale figure.
+  for (const { selectors } of [...rulesOf(styles), ...moving]) {
+    for (const selector of selectors) assert.doesNotMatch(selector, /[^>\s]\s+span\b/, selector);
+  }
+});

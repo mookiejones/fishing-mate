@@ -456,7 +456,7 @@ main { min-width: 0; min-height: 0; overflow: auto; }
 }
 .not-live .read-list dd, .not-live .hud-top dd, .hud-top .not-live dd, .not-live .pole-state, .not-live .battery-chip strong, .battery-body.not-live dd { -webkit-text-stroke-width: 0.9px; }
 .not-live .battery-chip:not(.tone-ok) strong { -webkit-text-stroke-color: currentColor; color: inherit; }
-.not-live .battery-chip.tone-ok span { color: var(--off-ink); }
+.not-live .battery-chip.tone-ok > span { color: var(--off-ink); }
 .not-live .pole-graphic .pole-state, .pole-graphic.reading-stale .pole-state { background: none; border-style: dashed; border-color: var(--off-line); }
 /* No source, so not even a last value: a dash in a dashed frame, where the figure would be. */
 .read-hero.reading-stale strong, .read-list .reading-stale dd, .hud-top .reading-stale dd,
