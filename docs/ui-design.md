@@ -29,6 +29,35 @@ Both are made to be read outdoors, at a glance, by someone who is busy. They als
 5. **Night has one ink.** Every state must still read in plain red, by fill, outline, or shape.
 6. **Capitals act on the boat.** Commands and machine states are in capitals. Names and views are in title case.
 
+## Second pass: the plan
+
+Written on 28 December 2026, before the work. Charles: "the layout looks basic. Make it a little more pretty with chips, animations, etc. I want it impressive, yet not overwhelming."
+
+The idea, the rules above, the layout, and the touch sizes stay. This pass is about finish and movement.
+
+**What looks basic.** Every box has the same black outline, so nothing leads the eye. Status is two lines of small text, and GPS, depth, and the pole are not in it. The compass and the pole jump five times a second instead of turning. The battery panel is a table.
+
+**What is not honest enough.** With no pole reading, the words say NO ANGLE while the picture shows a stowed pole in solid ink. With NO DATA, the compass card, the boat, and the course arrow stay solid. All of these should go hollow.
+
+| Area | Plan |
+|---|---|
+| Chips | One row, in the same order on every screen: control, motor link, GPS, depth, Power-Pole, Spot-Lock, Heading Lock, High Speed, battery. A chip is quiet when there is nothing to know, filled when something is engaged or wrong, and dashed with a `—` when it is not live. |
+| Depth | Boards are white chart sheets on pale water, with a chart's double border and a soft shadow. Plates have an edge and sink when pressed. |
+| Compass | Degree ticks, a two-tone compass star, a magenta course line, and a better drawing of the boat. |
+| Power-Pole | The arm swings against a degree scale, so the picture is the gauge. |
+| Battery | A ring for the charge, with the 20% and 10% marks on it, and the other figures in groups. |
+| Movement | The compass card, the needles, and the pole glide from one reading to the next. Switches, docks, panels, and screens each answer with one short movement. |
+| Icons | New originals for the link, GPS, depth, Power-Pole, motor, and cameras, in the same cut-vinyl style. |
+
+**Limits**
+
+1. A new value is on the screen in the frame it arrives. Movement leads the eye to it. Figures never count up.
+2. E-STOP, alarms, NO DATA, and stale markings never move, fade, or blink. The three blinks on a new alarm go.
+3. Movement that repeats means the boat reports that movement.
+4. Only `transform` and `opacity` are animated, all from one file, and a test holds it to that.
+5. Reduce Motion turns all of it off.
+6. No control moves or shrinks, and no command, watchdog, or steer-hold code changes.
+
 ## Layout
 
 ```

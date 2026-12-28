@@ -6,6 +6,12 @@ Camera model specs below are recorded as discussed. Re-check them against the cu
 
 ---
 
+## 2026-12-28 — Second one-time Claude pass on the 2D / iPad UI: visual polish
+
+- **Second one-time exception (approved by Charles, 28 December 2026):** Claude does this 2D UI polish only. Claude otherwise stays reserved for 3D scene and environment work, and later 2D UI work goes back to the default model. The rule in `AGENTS.md` is unchanged.
+- **What Charles asked for:** "The layout looks basic. Make it a little more pretty with chips, animations, etc. I want it impressive, yet not overwhelming."
+- **Scope:** Build on the chart-and-sign design of 2026-12-27, not replace it. The plan was written first, in [`ui-design.md`](ui-design.md#second-pass-the-plan).
+
 ## 2026-12-28 — Live Helm readings, Disarm stops the prop, E-Stop drops assists, steer hold releases on leave
 
 - **Live telemetry is never a frozen sim default.** On a real (non-mock) motor link the daemon no longer leaves `state.boat` at the simulator's last or initial pose. Heading, SOG, and COG come from i-Pilot status. Position, depth, wind, current, and Power-Pole angle come from Signal K when those paths arrive. Anything unsourced or older than its stale window is marked `available`/`stale`/`live` with a timestamp. Helm and 3D Sim draw those readings hollow/dashed (`docs/ui-design.md`). Signal K publish omits unsourced live fields so a frozen default is not rebroadcast. Mock and browser-sim keep physics as the source and mark every reading live.
