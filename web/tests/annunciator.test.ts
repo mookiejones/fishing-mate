@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BrowserSim } from "../src/sim/runtime.ts";
 import { alertsOf, annunciate, ESTOP_NOT_SENT, modeOf } from "../src/status/annunciate.ts";
-import { batteryTone } from "../src/status/battery.ts";
+import { batteryAge, batteryTone } from "../src/status/battery.ts";
 import { followHold, steeringSide, type SteerHold } from "../src/status/steer.ts";
 import type { BatteryState, DaemonState } from "../src/types.ts";
 
@@ -184,6 +184,14 @@ test("a nearly empty pack never looks merely low", () => {
   assert.equal(tone({ percent: 60, protection: ["cell_under_voltage"] }), "alarm");
   assert.equal(batteryTone(null), "caution");
   assert.equal(batteryTone(null, "password-protected"), "alarm");
+});
+
+test("a battery reading keeps ageing while the boat is silent", () => {
+  const { battery } = withBattery({ age_s: 42 });
+  assert.equal(batteryAge(battery, null), 42);
+  assert.equal(batteryAge(battery, 7), 49);
+  assert.equal(batteryAge(withBattery({ age_s: undefined }).battery, 7), null);
+  assert.equal(batteryAge(null, 7), null);
 });
 
 test("a low pack is annunciated on every screen, not only on the chip", () => {

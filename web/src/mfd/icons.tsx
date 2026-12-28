@@ -168,17 +168,22 @@ export function ResetDockIcon() {
   );
 }
 
-/** Fill tracks state of charge, so the level reads without the number. */
-export function BatteryIcon({ percent }: { percent?: number | null }) {
-  const level = percent == null ? 0 : Math.max(0, Math.min(100, percent)) / 100;
+/**
+ * Fill tracks state of charge, so the level reads without the number. It is
+ * solid while the reading is current, and an outline once it is only the last one.
+ */
+export function BatteryIcon({ percent, live = true }: { percent?: number | null; live?: boolean }) {
+  const level = percent == null ? 0 : (25.6 * Math.max(0, Math.min(100, percent))) / 100;
   return (
     <Icon viewBox="0 0 38 22" strokeWidth={2.4}>
       <rect x="1.2" y="1.2" width="31.6" height="19.6" rx="2.5" />
       <path d="M34.5 7h2.5v8h-2.5z" {...SOLID} />
       {percent == null ? (
         <path d="M11 11h12" strokeDasharray="3 1.5" />
+      ) : live ? (
+        <rect x="4.2" y="4.2" width={Math.max(1.5, level)} height="13.6" {...SOLID} />
       ) : (
-        <rect x="4.2" y="4.2" width={Math.max(1.5, 25.6 * level)} height="13.6" {...SOLID} />
+        <rect x="5.1" y="5.1" width={Math.max(0.6, level - 1.8)} height="11.8" strokeWidth={1.8} strokeDasharray="2.8 1.7" />
       )}
     </Icon>
   );

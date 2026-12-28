@@ -24,6 +24,11 @@ export function batteryFlow(battery: BatteryState): "CHARGE" | "DISCHARGE" | "ID
   return "IDLE";
 }
 
+/** Seconds since the pack was last read, counting the time the boat itself has been silent. */
+export function batteryAge(battery: BatteryState | null | undefined, staleS: number | null): number | null {
+  return battery?.age_s == null ? null : battery.age_s + (staleS ?? 0);
+}
+
 /** ["cell_under_voltage"] -> "Cell under voltage." */
 export function batteryFlagText(battery: BatteryState): string {
   const listed = (battery.protection || []).join(", ").replace(/_/g, " ");

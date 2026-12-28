@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import {
   BATTERY_CRITICAL_PCT,
   BATTERY_LOW_PCT,
+  batteryAge,
   batteryFlagged,
   batteryFlagText,
   batteryFlow,
@@ -65,7 +66,7 @@ function cellSpread(battery: BatteryState | undefined): ReactNode {
   );
 }
 
-export default function BatteryReadout({ state }: { state: DaemonState }) {
+export default function BatteryReadout({ state, staleS }: { state: DaemonState; staleS: number | null }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const battery = state.battery;
@@ -73,6 +74,9 @@ export default function BatteryReadout({ state }: { state: DaemonState }) {
   const tone = batteryTone(battery, discovery);
   const link = discovery.replace("-", " ").toUpperCase();
   const old = battery?.stale || discovery === "stale";
+  // Old when the pack goes quiet, and when the whole boat does.
+  const live = !old && staleS === null;
+  const age = batteryAge(battery, staleS);
   const flow = battery ? batteryFlow(battery) : null;
 
   const close = () => {
@@ -88,7 +92,7 @@ export default function BatteryReadout({ state }: { state: DaemonState }) {
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <BatteryIcon percent={battery?.percent} />
+        <BatteryIcon percent={battery?.percent} live={live} />
         {battery ? (
           <>
             <strong>
@@ -115,7 +119,7 @@ export default function BatteryReadout({ state }: { state: DaemonState }) {
         <section ref={panel} className={`battery-panel board tone-${tone}`} aria-label="Bow battery details">
           <header className="board-head">
             <span className="head-icon">
-              <BatteryIcon percent={battery?.percent} />
+              <BatteryIcon percent={battery?.percent} live={live} />
             </span>
             <h2>Bow LiTime 36V</h2>
             <button type="button" className="btn battery-close" onClick={close}>
@@ -129,8 +133,8 @@ export default function BatteryReadout({ state }: { state: DaemonState }) {
                 : batteryFlagText(battery)}
             </p>
           )}
-          <div className={`battery-body ${old ? "not-live" : ""}`}>
-            <ChargeRing percent={battery ? battery.percent : null} live={!old} />
+          <div className={`battery-body ${live ? "" : "not-live"}`}>
+            <ChargeRing percent={battery ? battery.percent : null} live={live} />
             <dl className="battery-now">
               <Reading label="VOLTAGE">
                 <Amount value={battery?.voltage} digits={2} unit="V" />
@@ -159,10 +163,10 @@ export default function BatteryReadout({ state }: { state: DaemonState }) {
           </div>
           <p className="battery-source">
             <span>
-              LINK <b>{link}</b>
+              LINK <b>{staleS === null ? link : "—"}</b>
             </span>
             <span>
-              AGE <b>{battery?.age_s != null ? `${battery.age_s.toFixed(0)} s` : "—"}</b>
+              AGE <b>{age === null ? "—" : `${age.toFixed(0)} s`}</b>
             </span>
           </p>
         </section>

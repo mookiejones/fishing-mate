@@ -75,7 +75,7 @@ export default function StatusStrip({
           <StatusChip key={chip.id} chip={chip} beat={chip.id === "link" ? beat : undefined} />
         ))}
       </ul>
-      <BatteryReadout state={state} />
+      <BatteryReadout state={state} staleS={staleS} />
       {/* Future voice hook: push-to-talk / voice-status indicator belongs in this strip. */}
     </div>
   );
