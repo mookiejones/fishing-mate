@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { api } from "../api";
 import Annunciator from "../mfd/Annunciator";
 import FloatingDock, { readDockOpen, writeDockOpen } from "../mfd/FloatingDock";
-import { fmtDeg } from "../mfd/format";
+import { fmtLiveDeg, fmtLiveNumber } from "../mfd/format";
+import { readingClass, readingLive } from "../status/freshness";
 import HelmControls from "../mfd/HelmControls";
 import PowerPoleControls from "../mfd/PowerPoleControls";
 import SafetyBar, { useSafetyBarInset } from "../mfd/SafetyBar";
@@ -99,32 +100,34 @@ export default function SimInspector() {
         <Annunciator state={state} staleS={staleS} refused={refused} hold={hold} onError={setRefused} />
         {hud && (
           <dl className="hud-top">
-            <div className="hud-big">
+            <div className={readingClass(state, "heading", "hud-big")}>
               <dt>HDG</dt>
-              <dd>{fmtDeg(state.boat.heading_deg)}</dd>
+              <dd>{fmtLiveDeg(state.boat.heading_deg, readingLive(state, "heading"))}</dd>
             </div>
-            <div className="hud-big">
+            <div className={readingClass(state, "sog", "hud-big")}>
               <dt>SOG</dt>
-              <dd>{state.boat.sog_mph.toFixed(1)}</dd>
+              <dd>{fmtLiveNumber(state.boat.sog_mph, 1, readingLive(state, "sog"))}</dd>
             </div>
-            <div className="read-course">
+            <div className={readingClass(state, "cog", "read-course")}>
               <dt>COG</dt>
-              <dd>{fmtDeg(state.boat.cog_deg)}</dd>
+              <dd>{fmtLiveDeg(state.boat.cog_deg, readingLive(state, "cog"))}</dd>
             </div>
-            <div>
+            <div className={readingClass(state, "depth")}>
               <dt>DPT</dt>
               <dd>
-                {state.boat.depth_m.toFixed(1)} <small>m</small>
+                {fmtLiveNumber(state.boat.depth_m, 1, readingLive(state, "depth"))} <small>m</small>
               </dd>
             </div>
             <div className={state.connected ? "" : "not-live"}>
               <dt>PROP</dt>
               <dd>{state.motor.prop_on ? state.motor.speed.toFixed(1) : "OFF"}</dd>
             </div>
-            <div className={`hud-pole pole-${poleVisual}`}>
+            <div className={readingClass(state, "power_pole", `hud-pole pole-${poleVisual}`)}>
               <dt>POLE</dt>
               <dd>
-                {POLE_LABELS[poleVisual]} {state.power_pole.angle_deg.toFixed(0)}°
+                {readingLive(state, "power_pole")
+                  ? `${POLE_LABELS[poleVisual]} ${state.power_pole.angle_deg.toFixed(0)}°`
+                  : "—"}
               </dd>
             </div>
           </dl>

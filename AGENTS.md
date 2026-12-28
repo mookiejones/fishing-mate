@@ -69,7 +69,7 @@ Helm is used on an iPad on a moving flats boat. Follow the design language in [`
 - **Secondary** controls (nav, camera presets, layer toggles, `REMOTE OVERRIDE`, `LINK LOSS`, Config inputs/selects/buttons) stay at least **48 px** tall.
 - Sliders keep a **≥ 44 px** hit area and a **≥ 28–32 px** thumb.
 - Apply `touch-action: manipulation` on buttons (`touch-action: none` on steer pads and sliders), plus `-webkit-user-select: none`, `user-select: none`, and `-webkit-touch-callout: none`, so iPad Safari hold-to-steer cannot select text, show the magnifier, double-tap zoom, or open a context menu.
-- Steer hold must release on `pointerup`, `pointercancel`, and `lostpointercapture`.
+- Steer hold must release on `pointerup`, `pointercancel`, and `lostpointercapture`, and also on unmount, route change, `visibilitychange`/`pagehide`, and window blur.
 - Keep **Power-Pole** controls in their own panel/dock, separate from **Trolling Motor (i-Pilot)** controls, on Helm and 3D Sim.
 - **3D Sim floating docks:** The Drive and Power-Pole panels stay hidable from a ≥ 44×44 px header button (synced with the `DRIVE` / `POLE` toggles) and draggable only by the header grip. Clamp them inside the 3D viewport and persist visibility/position in `localStorage`.
 

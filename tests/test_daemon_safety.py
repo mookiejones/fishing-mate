@@ -99,6 +99,53 @@ def test_estop_sends_release_and_disarms(runtime: Runtime) -> None:
     assert runtime.armed is True
 
 
+def test_disarm_releases_steer_and_stops_the_prop(runtime: Runtime) -> None:
+    runtime.arm()
+    runtime.motor_command("prop")
+    wait_until(lambda: runtime.motor_sim is not None and runtime.motor_sim.prop_on is True)
+    runtime.steer("left")
+    wait_until(lambda: runtime.motor_sim is not None and runtime.motor_sim.steering == 1)
+    runtime.disarm()
+    assert runtime.armed is False
+    assert runtime.motor_sim is not None
+    assert runtime.motor_sim.steering == 0
+    assert runtime.motor_sim.prop_on is False
+    cmds = control_cmds(runtime)
+    assert Cmd.STEER_RELEASE in cmds
+    assert cmds.count(Cmd.PROP_TOGGLE) >= 2  # on, then confirmed off
+    # One command at a time: steer release is sent, then the prop-off toggle.
+    first_release = min(i for i, cmd in enumerate(cmds) if cmd == Cmd.STEER_RELEASE)
+    prop_off_at = max(i for i, cmd in enumerate(cmds) if cmd == Cmd.PROP_TOGGLE)
+    assert first_release < prop_off_at
+
+
+def test_estop_disengages_heading_lock_and_high_speed(runtime: Runtime) -> None:
+    runtime.arm()
+    runtime.motor_command("prop")
+    wait_until(lambda: runtime.motor_sim is not None and runtime.motor_sim.prop_on is True)
+    runtime.motor_command("autopilot")
+    wait_until(lambda: runtime.motor_sim is not None and runtime.motor_sim.autopilot_on is True)
+    runtime.motor_command("hsb")
+    wait_until(lambda: runtime.motor_sim is not None and runtime.motor_sim.high_speed_bypass is True)
+    runtime.motor_command("spot-lock")
+    wait_until(lambda: runtime.motor_sim is not None and runtime.motor_sim.mode == 3)
+    runtime.steer("right")
+    wait_until(lambda: runtime.motor_sim is not None and runtime.motor_sim.steering == 2)
+    runtime.estop()
+    assert runtime.motor_sim is not None
+    assert runtime.motor_sim.steering == 0
+    assert runtime.motor_sim.prop_on is False
+    assert runtime.motor_sim.mode == 0
+    assert runtime.motor_sim.autopilot_on is False
+    assert runtime.motor_sim.high_speed_bypass is False
+    assert runtime.armed is False
+    assert runtime.estop_latched is True
+    cmds = control_cmds(runtime)
+    assert Cmd.AUTOPILOT_TOGGLE in cmds
+    assert Cmd.HIGH_SPEED_BYPASS_TOGGLE in cmds
+    assert Cmd.SPOT_LOCK_TOGGLE in cmds
+
+
 def test_remote_override_releases_and_drops_to_passive(runtime: Runtime) -> None:
     runtime.arm()
     runtime.steer("left")

@@ -16,16 +16,24 @@ const PHASE_NOTE: Record<PowerPoleState, string> = {
   stowing: "Coming up",
 };
 
-export default function PowerPoleGraphic({ angleDeg, state }: { angleDeg: number; state: PowerPoleState }) {
+export default function PowerPoleGraphic({
+  angleDeg,
+  state,
+  live = true,
+}: {
+  angleDeg: number;
+  state: PowerPoleState;
+  live?: boolean;
+}) {
   const angle = Math.max(0, Math.min(90, angleDeg));
   const pose = powerPolePose(angle);
   const tipX = pose.carrier.z * 100;
   const tipY = PIVOT_Y - pose.carrier.y * 100;
-  const moving = state === "deploying" || state === "stowing";
+  const moving = live && (state === "deploying" || state === "stowing");
 
   return (
-    <div className={`pole-graphic pole-${state}`}>
-      <svg viewBox="-92 -290 186 405" preserveAspectRatio="xMinYMax meet" role="img" aria-label={`Power-Pole ${state}, ${angle.toFixed(0)} degrees`}>
+    <div className={`pole-graphic pole-${state} ${live ? "" : "reading-stale not-live"}`}>
+      <svg viewBox="-92 -290 186 405" preserveAspectRatio="xMinYMax meet" role="img" aria-label={live ? `Power-Pole ${state}, ${angle.toFixed(0)} degrees` : "Power-Pole angle unavailable"}>
         <rect className="pole-water" x="-120" y="0" width={FAR} height={BOTTOM_Y} />
         <rect className="pole-bottom" x="-120" y={BOTTOM_Y} width={FAR} height="80" />
         <path className="pole-surface" d={`M-120 0H${FAR}M-120 ${BOTTOM_Y}H${FAR}`} />
@@ -35,11 +43,12 @@ export default function PowerPoleGraphic({ angleDeg, state }: { angleDeg: number
         <path className="pole-bracket" d={`M-9 ${PIVOT_Y + 9}H6V${PIVOT_Y - ARM_GAP - 9}H-9z`} />
       </svg>
       <p className="pole-read">
-        <strong className="pole-state">{state.toUpperCase()}</strong>
+        <strong className="pole-state">{live ? state.toUpperCase() : "NO ANGLE"}</strong>
         <span className="pole-angle">
-          {angle.toFixed(0)}°{moving && <i className="pole-travel">{state === "stowing" ? <StowPoleIcon /> : <DeployPoleIcon />}</i>}
+          {live ? `${angle.toFixed(0)}°` : "—"}
+          {moving && <i className="pole-travel">{state === "stowing" ? <StowPoleIcon /> : <DeployPoleIcon />}</i>}
         </span>
-        <span className="pole-note">{PHASE_NOTE[state]}</span>
+        <span className="pole-note">{live ? PHASE_NOTE[state] : "Waiting for a live pole reading"}</span>
       </p>
     </div>
   );

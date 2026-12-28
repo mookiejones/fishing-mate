@@ -38,6 +38,27 @@ type InspectorListener = (event: InspectorEvent) => void;
 const PHYSICS_HZ = 20;
 const PUBLISH_S = 0.2;
 
+function simFreshness(): NonNullable<DaemonState["freshness"]> {
+  const live = {
+    available: true,
+    stale: false,
+    live: true,
+    source: "sim",
+    updated_at: Date.now() / 1000,
+    age_s: 0,
+  };
+  return {
+    heading: { ...live },
+    sog: { ...live },
+    cog: { ...live },
+    depth: { ...live },
+    position: { ...live },
+    power_pole: { ...live },
+    wind: { ...live },
+    current: { ...live },
+  };
+}
+
 export class BrowserSim {
   readonly physics = new PhysicsEngine();
   readonly motor = new SimulatedMotor();
@@ -102,7 +123,7 @@ export class BrowserSim {
     if (this.safetyTimer) clearInterval(this.safetyTimer);
     this.physicsTimer = null;
     this.safetyTimer = null;
-    this.releaseAndDisarm("shutdown");
+    this.disarm("shutdown");
   }
 
   subscribeState(listener: StateListener): () => void {
@@ -170,7 +191,12 @@ export class BrowserSim {
         state: pole.state,
         interlock_active: interlock,
         soft_lock_override: this.softLockOverride,
+        available: true,
+        stale: false,
+        live: true,
+        source: "sim",
       },
+      freshness: simFreshness(),
       warnings,
       signalk: {
         connected: true,
@@ -202,6 +228,8 @@ export class BrowserSim {
   }
 
   disarm(reason = "disarm"): DaemonState {
+    this.steerRelease();
+    this.stopPropConfirmed();
     this.releaseAndDisarm(reason);
     return this.publish();
   }
@@ -537,6 +565,8 @@ export class BrowserSim {
       this.motor.steering = 0;
       this.motor.prop_on = false;
       if (this.motor.spot_lock) this.motor.mode = 0;
+      this.motor.autopilot_on = false;
+      this.motor.high_speed_bypass = false;
       return;
     }
     try {
@@ -544,15 +574,41 @@ export class BrowserSim {
     } catch {
       this.motor.steering = 0;
     }
-    try {
-      if (this.motor.prop_on) this.sendControl(Cmd.PROP_TOGGLE);
-    } catch {
-      this.motor.prop_on = false;
-    }
+    this.stopPropConfirmed();
     try {
       if (this.motor.spot_lock) this.sendControl(Cmd.SPOT_LOCK_TOGGLE);
     } catch {
       this.motor.mode = 0;
+    }
+    try {
+      if (this.motor.autopilot_on) this.sendControl(Cmd.AUTOPILOT_TOGGLE);
+    } catch {
+      this.motor.autopilot_on = false;
+    }
+    try {
+      if (this.motor.high_speed_bypass) this.sendControl(Cmd.HIGH_SPEED_BYPASS_TOGGLE);
+    } catch {
+      this.motor.high_speed_bypass = false;
+    }
+  }
+
+  private stopPropConfirmed(): void {
+    if (!this.motor.prop_on) return;
+    if (!this.motor.connected) {
+      this.motor.prop_on = false;
+      return;
+    }
+    try {
+      this.sendControl(Cmd.PROP_TOGGLE);
+    } catch {
+      this.motor.prop_on = false;
+    }
+    if (this.motor.prop_on) {
+      try {
+        this.sendControl(Cmd.PROP_TOGGLE);
+      } catch {
+        this.motor.prop_on = false;
+      }
     }
   }
 

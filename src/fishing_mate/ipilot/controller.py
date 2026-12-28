@@ -316,28 +316,49 @@ class IPilotController:
         self._control(Cmd.HIGH_SPEED_BYPASS_TOGGLE)
 
     def set_prop(self, on: bool) -> None:
-        status = self._require_fresh_status()
-        if status.prop_on != on:
-            self.toggle_prop()
-            self._require_fresh_status()
+        self._set_flag(on, current=lambda status: status.prop_on, toggle=self.toggle_prop, name="prop")
 
     def set_spot_lock(self, on: bool) -> None:
-        status = self._require_fresh_status()
-        if status.spot_lock != on:
-            self.toggle_spot_lock()
-            self._require_fresh_status()
+        self._set_flag(
+            on, current=lambda status: status.spot_lock, toggle=self.toggle_spot_lock, name="spot-lock"
+        )
 
     def set_autopilot(self, on: bool) -> None:
-        status = self._require_fresh_status()
-        if status.autopilot_on != on:
-            self.toggle_autopilot()
-            self._require_fresh_status()
+        self._set_flag(
+            on,
+            current=lambda status: status.autopilot_on,
+            toggle=self.toggle_autopilot,
+            name="heading-lock",
+        )
 
     def set_high_speed_bypass(self, on: bool) -> None:
+        self._set_flag(
+            on,
+            current=lambda status: status.high_speed_bypass,
+            toggle=self.toggle_high_speed_bypass,
+            name="high-speed",
+        )
+
+    def _set_flag(
+        self,
+        on: bool,
+        *,
+        current: Callable[[MotorStatus], bool],
+        toggle: Callable[[], None],
+        name: str,
+    ) -> None:
+        """Toggle only when needed, then confirm the motor reports the new state.
+
+        Each toggle is one queued frame that waits for its ``0x02`` ack. Frames
+        are never pipelined.
+        """
         status = self._require_fresh_status()
-        if status.high_speed_bypass != on:
-            self.toggle_high_speed_bypass()
-            self._require_fresh_status()
+        if current(status) == on:
+            return
+        toggle()
+        status = self._require_fresh_status()
+        if current(status) != on:
+            raise ControllerError(f"{name} did not confirm {'on' if on else 'off'}")
 
     # ------------------------------------------------------------------
     # Internals

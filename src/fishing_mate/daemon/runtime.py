@@ -15,11 +15,13 @@ from fishing_mate.daemon.inspect_transport import InspectingTransport
 from fishing_mate.daemon.inspector import InspectorBus
 from fishing_mate.daemon.physics import MotorForces, PhysicsEngine
 from fishing_mate.daemon.signalk import SignalKBridge, boat_telemetry_delta
+from fishing_mate.daemon.telemetry import LiveTelemetry, mock_freshness
 from fishing_mate.ipilot.controller import (
     ControllerConfig,
     ControllerError,
     IPilotController,
     ReadOnlyError,
+    StaleStatusError,
 )
 from fishing_mate.ipilot.protocol import Cmd, MotorStatus, Op, SteerDirection
 from fishing_mate.ipilot.transport import (
@@ -46,6 +48,7 @@ class Runtime:
         mock: bool | None = None,
         enable_signalk: bool | None = None,
         physics_hz: float = 20.0,
+        transport_factory: Callable[[], Transport] | None = None,
     ) -> None:
         self.config = config or load_config()
         if mock is None:
@@ -79,6 +82,8 @@ class Runtime:
         )
 
         self.motor_sim: SimulatedMotor | None = SimulatedMotor() if self.mock else None
+        self._injected_transport_factory = transport_factory
+        self.live = LiveTelemetry()
         self.controller: IPilotController | None = None
         self.armed = False
         self.estop_latched = False
@@ -145,7 +150,7 @@ class Runtime:
     def stop(self) -> None:
         self._stop.set()
         try:
-            self._release_and_disarm("shutdown")
+            self.disarm("shutdown")
         except Exception:
             pass
         if self.controller is not None:
@@ -185,6 +190,9 @@ class Runtime:
         return self.snapshot()
 
     def disarm(self, reason: str = "disarm") -> dict[str, Any]:
+        # Release steer first, then stop the prop and confirm. One command at a time.
+        self._release_steer()
+        self._stop_prop_confirmed()
         self._release_and_disarm(reason)
         return self.snapshot()
 
@@ -365,8 +373,8 @@ class Runtime:
     def snapshot(self) -> dict[str, Any]:
         status = self.controller.latest_status() if self.controller else None
         motor = self._motor_dict(status)
-        pole = self.physics.power_pole
-        interlock = pole.deployed
+        boat, environment, pole, freshness = self._telemetry_snapshot()
+        interlock = bool(pole.get("interlock_active"))
         warnings: list[str] = []
         if not self.armed:
             warnings.append("Passive mode: tap Arm Control before any motor command.")
@@ -379,6 +387,8 @@ class Runtime:
                 "Power-Pole is down: propulsion interlock active."
                 + (" Soft-lock override is ON." if self.soft_lock_override else "")
             )
+        if not self.mock and not pole.get("available"):
+            warnings.append("Power-Pole angle unavailable.")
         if self.controller is not None and not self.controller.connected:
             warnings.append("i-Pilot link lost; watchdog is reconnecting.")
         connected = bool(self.controller and self.controller.connected)
@@ -393,20 +403,13 @@ class Runtime:
             "remote_override": self.remote_override,
             "reason": self.last_reason,
             "motor": motor,
-            "boat": self.physics.snapshot(),
-            "environment": {
-                "wind_speed_mps": self.physics.environment.wind_speed_mps,
-                "wind_from_deg": self.physics.environment.wind_from_deg,
-                "current_speed_mps": self.physics.environment.current_speed_mps,
-                "current_to_deg": self.physics.environment.current_to_deg,
-            },
+            "boat": boat,
+            "environment": environment,
             "power_pole": {
-                "angle_deg": pole.angle_deg,
-                "target_deg": pole.target_deg,
-                "state": pole.state,
-                "interlock_active": interlock,
+                **pole,
                 "soft_lock_override": self.soft_lock_override,
             },
+            "freshness": freshness,
             "warnings": warnings,
             "signalk": {
                 "connected": self.signalk.connected,
@@ -480,9 +483,11 @@ class Runtime:
     # ------------------------------------------------------------------
 
     def _transport_factory(self) -> Transport:
-        if self.mock:
+        if self._injected_transport_factory is not None:
+            inner: Transport = self._injected_transport_factory()
+        elif self.mock:
             assert self.motor_sim is not None
-            inner: Transport = MockTransport(self.motor_sim)
+            inner = MockTransport(self.motor_sim)
         else:
             inner = default_transport(
                 mock=False,
@@ -503,16 +508,76 @@ class Runtime:
         if not self.armed:
             raise SafetyError("control is disarmed; tap Arm Control first")
 
+    def _pole_interlock_active(self) -> bool:
+        if self.mock:
+            return bool(self.physics.power_pole.deployed)
+        pole = self.live.pole_snapshot(
+            stowed_max_deg=self.physics.power_pole.stowed_max_deg,
+            deployed_min_deg=self.physics.power_pole.deployed_min_deg,
+        )
+        return bool(pole.get("interlock_active"))
+
     def _guard_prop_enable(self) -> None:
         status = self.controller.latest_status() if self.controller else None
         turning_on = status is None or not status.prop_on
-        if turning_on and self.physics.power_pole.deployed and not self.soft_lock_override:
+        if turning_on and self._pole_interlock_active() and not self.soft_lock_override:
             raise SafetyError(
                 "Power-Pole propulsion interlock: stow the pole or enable soft-lock override"
             )
 
+    def _release_steer(self) -> None:
+        controller = self.controller
+        with self._lock:
+            self._steer_dir = None
+        if controller is not None and controller.connected and not controller.read_only:
+            try:
+                controller.steer_release()
+            except (ControllerError, ReadOnlyError):
+                pass
+
+    def _stop_prop_confirmed(self) -> None:
+        """Send prop-off (thrust 0) and wait until the motor reports the prop stopped."""
+        self._confirm_motor_flag("prop", on=False)
+
+    def _confirm_motor_flag(self, name: str, *, on: bool) -> None:
+        controller = self.controller
+        if controller is None or not controller.connected or controller.read_only:
+            return
+        setter = {
+            "prop": controller.set_prop,
+            "spot-lock": controller.set_spot_lock,
+            "heading-lock": controller.set_autopilot,
+            "high-speed": controller.set_high_speed_bypass,
+        }[name]
+        try:
+            setter(on)
+            return
+        except StaleStatusError:
+            pass
+        except (ControllerError, ReadOnlyError):
+            pass
+        # Status was stale or the confirm failed: still try one sequenced toggle
+        # from the last report, then poll once more. Never pipeline.
+        try:
+            status = controller.latest_status()
+            current = {
+                "prop": None if status is None else status.prop_on,
+                "spot-lock": None if status is None else status.spot_lock,
+                "heading-lock": None if status is None else status.autopilot_on,
+                "high-speed": None if status is None else status.high_speed_bypass,
+            }[name]
+            if current is None or current != on:
+                {
+                    "prop": controller.toggle_prop,
+                    "spot-lock": controller.toggle_spot_lock,
+                    "heading-lock": controller.toggle_autopilot,
+                    "high-speed": controller.toggle_high_speed_bypass,
+                }[name]()
+        except Exception:
+            pass
+
     def _safe_idle(self) -> None:
-        """Best-effort: release steer and stop the prop."""
+        """Best-effort: release steer, stop the prop, and drop assist modes."""
         controller = self.controller
         if controller is None or not controller.connected:
             return
@@ -520,30 +585,17 @@ class Runtime:
             controller.steer_release()
         except Exception:
             pass
-        try:
-            status = controller.latest_status()
-            if status is not None and status.prop_on:
-                controller.toggle_prop()
-        except Exception:
-            pass
-        try:
-            status = controller.latest_status()
-            if status is not None and status.spot_lock:
-                controller.toggle_spot_lock()
-        except Exception:
-            pass
+        self._stop_prop_confirmed()
+        self._confirm_motor_flag("spot-lock", on=False)
+        self._confirm_motor_flag("heading-lock", on=False)
+        self._confirm_motor_flag("high-speed", on=False)
 
     def _release_and_disarm(self, reason: str) -> None:
-        controller = self.controller
         with self._lock:
             self.armed = False
             self._steer_dir = None
             self.last_reason = reason
-        if controller is not None and controller.connected:
-            try:
-                controller.steer_release()
-            except Exception:
-                pass
+        self._release_steer()
         self.bus.emit("event", name="disarm", reason=reason)
         self.recorder.record({"type": "event", "name": "disarm", "reason": reason})
 
@@ -559,6 +611,8 @@ class Runtime:
             with self._lock:
                 self.remote_override = True
             self._release_and_disarm("remote-override")
+        if not self.mock:
+            self.live.update_from_ipilot(status)
         self.recorder.record(
             {
                 "type": "status",
@@ -575,6 +629,8 @@ class Runtime:
             self._release_and_disarm("link-loss")
 
     def _on_signalk_delta(self, delta: dict[str, Any]) -> None:
+        if not self.mock:
+            self.live.ingest_signalk(delta)
         self.bus.emit("signalk", direction="rx", delta=delta)
         self.recorder.record({"type": "signalk", "direction": "rx", "delta": delta})
 
@@ -641,8 +697,48 @@ class Runtime:
         motor.sog_tenths = int(max(0, min(255, round(boat.sog_mph * 10.0))))
         motor.gps_unix_time = int(time.time())
 
+    def _telemetry_snapshot(
+        self,
+    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, dict[str, Any]]]:
+        if self.mock:
+            pole = self.physics.power_pole
+            boat = dict(self.physics.snapshot())
+            environment = {
+                "wind_speed_mps": self.physics.environment.wind_speed_mps,
+                "wind_from_deg": self.physics.environment.wind_from_deg,
+                "current_speed_mps": self.physics.environment.current_speed_mps,
+                "current_to_deg": self.physics.environment.current_to_deg,
+            }
+            pole_dict = {
+                "angle_deg": pole.angle_deg,
+                "target_deg": pole.target_deg,
+                "state": pole.state,
+                "interlock_active": pole.deployed,
+                "available": True,
+                "stale": False,
+                "live": True,
+                "source": "sim",
+            }
+            return boat, environment, pole_dict, mock_freshness()
+        boat = self.live.boat_snapshot(
+            origin_lat=self.physics.boat.origin_lat,
+            origin_lon=self.physics.boat.origin_lon,
+        )
+        environment = self.live.environment_snapshot()
+        pole_dict = self.live.pole_snapshot(
+            stowed_max_deg=self.physics.power_pole.stowed_max_deg,
+            deployed_min_deg=self.physics.power_pole.deployed_min_deg,
+        )
+        return boat, environment, pole_dict, self.live.freshness()
+
     def _motor_dict(self, status: MotorStatus | None) -> dict[str, Any]:
         if status is None:
+            heading_sample = None if self.mock else self.live.sample("heading")
+            heading = (
+                int(self.physics.boat.heading_deg)
+                if self.mock
+                else int(heading_sample.value) if heading_sample is not None else 0
+            )
             return {
                 "prop_on": False,
                 "speed": 0.0,
@@ -651,9 +747,9 @@ class Runtime:
                 "spot_lock": False,
                 "autopilot_on": False,
                 "high_speed_bypass": False,
-                "heading_deg": int(self.physics.boat.heading_deg),
-                "cog_deg": self.physics.boat.cog_deg,
-                "sog_mph": self.physics.boat.sog_mph,
+                "heading_deg": heading,
+                "cog_deg": float(self.physics.boat.cog_deg) if self.mock else 0.0,
+                "sog_mph": float(self.physics.boat.sog_mph) if self.mock else 0.0,
                 "stow_state": 3,
                 "gps_unix_time": int(time.time()),
             }

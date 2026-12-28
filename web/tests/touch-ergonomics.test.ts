@@ -62,6 +62,7 @@ test("steer pads release on pointer cancel and lost capture", () => {
   assert.match(helmControls, /onPointerCancel=\{endHold\}/);
   assert.match(helmControls, /onLostPointerCapture=\{endHold\}/);
   assert.match(helmControls, /setPointerCapture/);
+  assert.match(helmControls, /bindWindow/);
   assert.doesNotMatch(helmControls, /STOW POLE|DEPLOY POLE/);
 });
 

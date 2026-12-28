@@ -59,6 +59,7 @@ const WARNING = {
   estop: /^e-stop latched/i,
   remote: /physical remote/i,
   pole: /^power-pole is down/i,
+  poleUnavailable: /^power-pole angle unavailable/i,
   link: /link lost/i,
 };
 
@@ -189,7 +190,7 @@ export function alertsOf(state: DaemonState, { staleS, refused }: AnnunciateOpti
       id: "running",
       severity: "caution",
       title: "MOTOR RUNNING",
-      detail: `${sentence(running)} Disarming does not stop it. E-Stop does.`,
+      detail: `${sentence(running)} This screen is passive. Disarm stops the prop; E-Stop also drops Heading Lock and High Speed.`,
       takeover: false,
     });
   }
@@ -200,6 +201,16 @@ export function alertsOf(state: DaemonState, { staleS, refused }: AnnunciateOpti
       severity: "caution",
       title: "POLE DOWN",
       detail: pole ? afterLead(pole) : "Propulsion interlock active.",
+      takeover: false,
+    });
+  }
+  const poleUnavailable = find(WARNING.poleUnavailable);
+  if (poleUnavailable || state.freshness?.power_pole.available === false) {
+    alerts.push({
+      id: "pole-unavailable",
+      severity: "caution",
+      title: "POLE UNKNOWN",
+      detail: poleUnavailable ? afterLead(poleUnavailable) : "Power-Pole angle is not live.",
       takeover: false,
     });
   }

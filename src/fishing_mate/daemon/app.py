@@ -205,7 +205,7 @@ def create_app(runtime: Runtime | None = None, *, config: LocalConfig | None = N
         roi_w: float | None = None,
         roi_h: float | None = None,
     ) -> Response:
-        angle = rt.physics.power_pole.angle_deg
+        angle = float(rt.snapshot()["power_pole"]["angle_deg"])
         preview_config = rt.config
         if any(v is not None for v in (pivot_x, pivot_y, roi_x, roi_y, roi_w, roi_h)):
             from copy import deepcopy

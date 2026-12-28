@@ -40,6 +40,9 @@ test("E-Stop latches, idles the motor, and requires Clear E-Stop before re-arm",
   const { sim } = makeSim();
   sim.arm();
   sim.motorCommand("prop");
+  sim.motorCommand("autopilot");
+  sim.motorCommand("hsb");
+  sim.motorCommand("spot-lock");
   sim.steer("right");
   assert.equal(sim.motor.steering, 2);
   sim.estop();
@@ -48,10 +51,25 @@ test("E-Stop latches, idles the motor, and requires Clear E-Stop before re-arm",
   assert.equal(state.estop, true);
   assert.equal(sim.motor.steering, 0);
   assert.equal(sim.motor.prop_on, false);
+  assert.equal(sim.motor.autopilot_on, false);
+  assert.equal(sim.motor.high_speed_bypass, false);
+  assert.equal(sim.motor.spot_lock, false);
   assert.throws(() => sim.arm(), /E-Stop/);
   sim.clearEstop();
   sim.arm();
   assert.equal(sim.armed, true);
+});
+
+test("Disarm releases steer and stops the prop", () => {
+  const { sim } = makeSim();
+  sim.arm();
+  sim.motorCommand("prop");
+  sim.steer("left");
+  assert.equal(sim.motor.prop_on, true);
+  sim.disarm();
+  assert.equal(sim.armed, false);
+  assert.equal(sim.motor.steering, 0);
+  assert.equal(sim.motor.prop_on, false);
 });
 
 test("steer hold watchdog releases when heartbeats stop", () => {

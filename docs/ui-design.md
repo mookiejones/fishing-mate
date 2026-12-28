@@ -22,7 +22,7 @@ Both are made to be read outdoors, at a glance, by someone who is busy. They als
 
 ## Rules
 
-1. **Solid is live. Hollow or dashed is not.** Disabled controls, frozen readings, a lost link, and a steer press the motor has not confirmed are all drawn hollow. Nothing is faded, because faded text is the first thing to vanish in the sun.
+1. **Solid is live. Hollow or dashed is not.** Disabled controls, frozen readings, a lost link, a steer press the motor has not confirmed, and a live-mode reading with no source (or a stale timestamp) are all drawn hollow. Nothing is faded, because faded text is the first thing to vanish in the sun.
 2. **One octagon.** E-STOP is the only one, and red is only ever stop or alarm.
 3. **Controls do not move, and nothing covers them.** Alerts take their space from the instrument. Clear E-Stop is at the top of the screen, so a second hit on E-STOP cannot land on it.
 4. **If it moves on the screen, it is moving on the boat.**
@@ -156,7 +156,7 @@ Sizes in CSS pixels. On a full-size iPad 100 px is about 19 mm.
 
 - Critical controls are at least 12 px apart, and boards 14 px.
 - In a short Safari window (under 720 px tall) switches can drop to 56 px, speed buttons to 58 px, and gaps to 10 px. Nothing critical goes below that.
-- Steer pads release on lift, on a cancelled touch, and when the browser takes the touch away.
+- Steer pads release on lift, on a cancelled touch, when the browser takes the touch away, and when the screen unmounts, the route changes, the page hides, or the window blurs.
 - Long presses cannot select text, zoom, or open a menu.
 
 ## States
@@ -175,6 +175,7 @@ Sizes in CSS pixels. On a full-size iPad 100 px is about 19 mm.
 | Low battery, under 20% | Orange chip and an orange alert | Outlined |
 | Nearly empty, under 10% | Red chip and a red alert | Solid red |
 | No data for 2 seconds | Red NO DATA sign, every reading and state hollow, all motion stopped | Same |
+| Live reading unsourced or stale | That figure hollow/dashed, `—` in place of a made-up number | Same |
 | Link lost | Red LINK LOST sign, motor controls dashed, E-STOP still solid | Same |
 | E-Stop latched | Red sign with Clear E-Stop in it | Solid red |
 
@@ -238,7 +239,7 @@ Original drawings in [`web/src/mfd/icons.tsx`](../web/src/mfd/icons.tsx), cut li
 | A control's shape | `web/src/mfd/plateGeometry.ts` |
 | Layout and states | `web/src/styles.css` |
 
-The tests in `web/tests/` cover token contrast, the red-only rule, auto switching, alert wording and order, sign shapes, touch sizes, and steer release. They run with `npm test`, or from the VS Code launch list.
+The tests in `web/tests/` cover token contrast, the red-only rule, auto switching, alert wording and order, sign shapes, touch sizes, steer release (including unmount, hide, and blur), and hollow unsourced readings. They run with `npm test`, or from the VS Code launch list.
 
 When adding a control, ask:
 

@@ -1,5 +1,14 @@
 export type PowerPoleState = "stowed" | "deploying" | "deployed" | "stowing";
 
+export interface ReadingFreshness {
+  available: boolean;
+  stale: boolean;
+  live: boolean;
+  source: string | null;
+  updated_at: number | null;
+  age_s: number | null;
+}
+
 export interface MotorState {
   prop_on: boolean;
   speed: number;
@@ -51,6 +60,22 @@ export interface DaemonState {
     state: PowerPoleState;
     interlock_active: boolean;
     soft_lock_override: boolean;
+    available?: boolean;
+    stale?: boolean;
+    live?: boolean;
+    source?: string | null;
+    updated_at?: number | null;
+    age_s?: number | null;
+  };
+  freshness?: {
+    heading: ReadingFreshness;
+    sog: ReadingFreshness;
+    cog: ReadingFreshness;
+    depth: ReadingFreshness;
+    position: ReadingFreshness;
+    power_pole: ReadingFreshness;
+    wind: ReadingFreshness;
+    current: ReadingFreshness;
   };
   warnings: string[];
   signalk: {
